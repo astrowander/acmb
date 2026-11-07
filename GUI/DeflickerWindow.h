@@ -8,12 +8,13 @@ class DeflickerWindow : public PipelineElementWindow
     int _framesPerChunk = 10;
     int _iterations = 3;
     std::vector<IBitmapPtr> _bitmaps;
+    std::vector<RegionMask> _masks;
 
-    virtual Expected<IBitmapPtr, std::string> RunTask( size_t i ) override;
+    virtual Expected<PipelineFrame, std::string> RunTask( size_t i ) override;
     virtual IBitmapPtr ProcessBitmapFromPrimaryInput( IBitmapPtr, size_t ) override {
         return nullptr;
     }
-    virtual Expected<IBitmapPtr, std::string> GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) override;
+    virtual Expected<PipelineFrame, std::string> GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) override;
 
 public:
 

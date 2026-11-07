@@ -183,18 +183,18 @@ int LevelsWindow::GetSerializedStringSize() const
     + SettingsInterpolationUser<LevelsTransform>::GetSerializedStringSize();
 }
 
-Expected<IBitmapPtr, std::string> LevelsWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> LevelsWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
 {
     auto pInput = GetInput();
     if ( !pInput )
         return unexpected("No input connected");
 
-    auto pInputBitmapOrErr = GetInputPreview(true, fullSize, isCanceled);
+    auto pInputBitmapOrErr = GetInputPreviewFrame(true, fullSize, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 
-    auto pInputBitmap = pInputBitmapOrErr.value();
-    return LevelsTransform::ApplyLevels(pInputBitmap, _levelsSettings);
+    auto pInputBitmap = pInputBitmapOrErr->bitmap;
+    return pInputBitmapOrErr->WithBitmap(LevelsTransform::ApplyLevels(pInputBitmap, _levelsSettings));
 }
 
 IBitmapPtr LevelsWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t frameIndex)

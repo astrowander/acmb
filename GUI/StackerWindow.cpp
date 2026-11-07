@@ -33,7 +33,7 @@ void StackerWindow::DrawPipelineElementControls()
     }
 }
 
-Expected<IBitmapPtr, std::string> StackerWindow::RunTask( size_t i)
+Expected<PipelineFrame, std::string> StackerWindow::RunTask( size_t i)
 {
     _completedTaskCount = 0;
 
@@ -47,32 +47,36 @@ Expected<IBitmapPtr, std::string> StackerWindow::RunTask( size_t i)
 
     try
     {
-        auto pBitmap = pInput->RunTaskAndReportProgress( 0 );
+        auto pBitmap = pInput->RunFrameAndReportProgress( 0 );
         if ( !pBitmap )
             return unexpected( pBitmap.error() );
 
+        if (pBitmap->skyMask)
+            return unexpected("Stacking sky/ground masks is not supported yet. Place Select Sky/Ground after Stack.");
         std::shared_ptr<IStacker> pStacker;
         if ( _stackMode == StackMode::Simple )
         {
-            pStacker = std::make_shared<SimpleStacker>( **pBitmap );
+            pStacker = std::make_shared<SimpleStacker>( *pBitmap->bitmap );
         }
         else
         {
-            pStacker = MainWindow::GetInstance( FontRegistry::Instance() ).isCudaEnabled() ? std::shared_ptr<BaseStacker>( new cuda::Stacker( **pBitmap, _stackMode ) ) :
-                std::shared_ptr<BaseStacker>( new Stacker( **pBitmap, _stackMode ) );
+            pStacker = MainWindow::GetInstance( FontRegistry::Instance() ).isCudaEnabled() ? std::shared_ptr<BaseStacker>( new cuda::Stacker( *pBitmap->bitmap, _stackMode ) ) :
+                std::shared_ptr<BaseStacker>( new Stacker( *pBitmap->bitmap, _stackMode ) );
         }
         //pStacker->SetMaxStarSize( 50.0f );
         pStacker->SetThreshold( _threshold );
-        pStacker->AddBitmap( *pBitmap );
+        pStacker->AddBitmap(pBitmap->bitmap);
         _taskReadiness = 1.0f / (inputTaskCount + 1);
 
         for ( size_t i = 1; i < inputTaskCount; ++i )
         {
-            pBitmap = pInput->RunTaskAndReportProgress( i );
+            pBitmap = pInput->RunFrameAndReportProgress( i );
             if ( !pBitmap )
                 return unexpected( pBitmap.error() );
 
-            pStacker->AddBitmap( *pBitmap );
+            if (pBitmap->skyMask)
+                return unexpected("Stacking sky/ground masks is not supported yet. Place Select Sky/Ground after Stack.");
+            pStacker->AddBitmap(pBitmap->bitmap);
 
             _taskReadiness = float( i ) / (inputTaskCount + 1);
         }
@@ -80,7 +84,7 @@ Expected<IBitmapPtr, std::string> StackerWindow::RunTask( size_t i)
         auto res = pStacker->GetResult();
         _completedTaskCount = 1;
         _taskReadiness = 0.0f;
-        return res;
+        return PipelineFrame{res, nullptr};
     }
     catch ( std::exception& e )
     {
@@ -122,14 +126,15 @@ size_t StackerWindow::GetTaskCount(bool update)
     return 1;
 }
 
-Expected<IBitmapPtr, std::string> StackerWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> StackerWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
 {
-    auto pInputBitmapOrErr = GetInputPreview(true, fullSize, isCanceled);
+    auto pInputBitmapOrErr = GetInputPreviewFrame(true, fullSize, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 
-    auto pInputBitmap = pInputBitmapOrErr.value();
-    return pInputBitmap;
+    if (pInputBitmapOrErr->skyMask)
+        return unexpected("Stacking sky/ground masks is not supported yet. Place Select Sky/Ground after Stack.");
+    return *pInputBitmapOrErr;
 }
 
 REGISTER_TOOLS_ITEM( StackerWindow )

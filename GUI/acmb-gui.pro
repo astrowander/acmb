@@ -65,6 +65,9 @@ HEADERS += \
     CropWindow.h \
     SelectSkyGroundWindow.h \
     SkyGroundSelection.h \
+    SkyGroundMask.h \
+    PipelineFrame.h \
+    PipelineFrameGeometry.h \
     CropPreviewInteraction.h \
     FileDialog.h \
     FlatFieldWindow.h \

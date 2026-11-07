@@ -49,13 +49,13 @@ int FlatFieldWindow::GetSerializedStringSize() const
     return PipelineElementWindow::GetSerializedStringSize() + gui::GetSerializedStringSize( _intensity ) + FileListUser::GetSerializedStringSize();
 }
 
-Expected<IBitmapPtr, std::string> FlatFieldWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> FlatFieldWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
 {
-    auto pInputBitmapOrErr = GetInputPreview(true, fullSize, isCanceled);
+    auto pInputBitmapOrErr = GetInputPreviewFrame(true, fullSize, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 
-    auto pInputBitmap = pInputBitmapOrErr.value();
+    auto pInputBitmap = pInputBitmapOrErr->bitmap;
 
     auto pSecondaryInputBitmapOrErr = FileListUser::ReadFramePreview(0, { int(pInputBitmap->GetWidth()), int(pInputBitmap->GetHeight()) });
     if ( !pSecondaryInputBitmapOrErr )
@@ -63,7 +63,7 @@ Expected<IBitmapPtr, std::string> FlatFieldWindow::GeneratePreviewBitmap(bool fo
 
     auto pSecondaryInputBitmap = pSecondaryInputBitmapOrErr.value()->Clone();
 
-    return BitmapDivisor::Divide(pInputBitmap, { .pDivisor = pSecondaryInputBitmap, .intensity = _intensity});
+    return pInputBitmapOrErr->WithBitmap(BitmapDivisor::Divide(pInputBitmap, { .pDivisor = pSecondaryInputBitmap, .intensity = _intensity}));
 }
 
 std::string FlatFieldWindow::GetWindowName() const

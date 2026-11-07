@@ -165,6 +165,9 @@
     </ClInclude>
     <ClInclude Include="SelectSkyGroundWindow.h" />
     <ClInclude Include="SkyGroundSelection.h" />
+    <ClInclude Include="SkyGroundMask.h" />
+    <ClInclude Include="PipelineFrame.h" />
+    <ClInclude Include="PipelineFrameGeometry.h" />
     <ClInclude Include="CropWindow.h">
       <Filter>Resource Files\ToolWindows</Filter>
     </ClInclude>

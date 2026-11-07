@@ -1,9 +1,11 @@
 #include "CenterObjectWindow.h"
+#include "PipelineFrameGeometry.h"
 #include "MainWindow.h"
 #include "Serializer.h"
 #include "ImGuiHelpers.h"
 #include "./../Transforms/CenterObjectTransform.h"
 #include "./../Transforms/DebayerTransform.h"
+#include "../Transforms/CropTransform.h"
 
 ACMB_GUI_NAMESPACE_BEGIN
 
@@ -19,12 +21,23 @@ void CenterObjectWindow::DrawPipelineElementControls()
     UI::DragInt( "Crop Height", &_dstSize.height, 1.0f, 1, 65535, "Height of the cropped image" );
 }
 
-IBitmapPtr CenterObjectWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t )
+PipelineFrame CenterObjectWindow::ProcessFrameFromPrimaryInput(PipelineFrame source, size_t)
 {
-    if ( pSource->GetPixelFormat() == PixelFormat::Bayer16 )
-        pSource = DebayerTransform::Debayer(pSource, pSource->GetCameraSettings());
+    source.Validate();
+    if (source.bitmap->GetPixelFormat() == PixelFormat::Bayer16)
+        source.bitmap = DebayerTransform::Debayer(source.bitmap, source.bitmap->GetCameraSettings());
+    const auto transform = CenterObjectTransform::Create(source.bitmap, {.dstSize = _dstSize, .threshold = _threshold});
+    PipelineFrame output{transform->RunAndGetBitmap(), nullptr};
+    if (source.skyMask)
+        output.skyMask = CropTransform::CropAndFill(source.skyMask->Clone(), transform->GetCropRect(),
+            IColor::MakeGray16(uint16_t(0)));
+    output.Validate();
+    return output;
+}
 
-    return CenterObjectTransform::CenterObject( pSource, {.dstSize = _dstSize, .threshold = _threshold } );
+IBitmapPtr CenterObjectWindow::ProcessBitmapFromPrimaryInput(IBitmapPtr source, size_t frameIndex)
+{
+    return ProcessFrameFromPrimaryInput({source, nullptr}, frameIndex).bitmap;
 }
 
 void CenterObjectWindow::Serialize( std::ostream& out ) const
@@ -47,14 +60,13 @@ int CenterObjectWindow::GetSerializedStringSize() const
     return PipelineElementWindow::GetSerializedStringSize() + gui::GetSerializedStringSize( _dstSize ) + gui::GetSerializedStringSize( _threshold );
 }
 
-Expected<IBitmapPtr, std::string> CenterObjectWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> CenterObjectWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
 {
-    auto pInputBitmapOrErr = GetInputPreview(true, fullSize, isCanceled);
+    auto pInputBitmapOrErr = GetInputPreviewFrame(true, true, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 
-    auto pInputBitmap = pInputBitmapOrErr.value();
-    return CenterObjectTransform::CenterObject( pInputBitmap, { .dstSize = _dstSize, .threshold = _threshold } );
+    return ProcessFrameFromPrimaryInput(*pInputBitmapOrErr, 0);
 }
 
 REGISTER_TOOLS_ITEM( CenterObjectWindow );

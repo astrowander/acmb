@@ -45,15 +45,15 @@ int ConverterWindow::GetSerializedStringSize() const
     return PipelineElementWindow::GetSerializedStringSize() + gui::GetSerializedStringSize( _dstPixelFormat );
 }
 
-Expected<IBitmapPtr, std::string> ConverterWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> ConverterWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
 {
-    auto pInputBitmapOrErr = GetInputPreview(true, fullSize, isCanceled);
+    auto pInputBitmapOrErr = GetInputPreviewFrame(true, fullSize, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 
-    auto pInputBitmap = pInputBitmapOrErr.value();
+    auto pInputBitmap = pInputBitmapOrErr->bitmap;
 
-    return Converter::Convert(pInputBitmap, _dstPixelFormat);
+    return pInputBitmapOrErr->WithBitmap(Converter::Convert(pInputBitmap, _dstPixelFormat));
 }
 
 REGISTER_TOOLS_ITEM( ConverterWindow );

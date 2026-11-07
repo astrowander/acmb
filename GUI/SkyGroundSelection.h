@@ -5,13 +5,14 @@
 
 namespace acmb::gui
 {
-struct HorizonPoint { float x, y; };
+struct HorizonPoint { float x, y; bool operator==(const HorizonPoint&) const = default; };
 
 // Normalized coordinates; feather is the full vertical transition width in pixels.
 struct SkyGroundSelection
 {
     std::vector<HorizonPoint> points{{0.0f, 0.5f}, {1.0f, 0.5f}};
     float featherWidth = 0.0f;
+    bool operator==(const SkyGroundSelection&) const = default;
     static constexpr float minSpacing = 0.00001f;
 
     float Height(float x) const

@@ -10,7 +10,7 @@ class ConverterWindow : public PipelineElementWindow
     PixelFormat GetOutputPixelFormat(PixelFormat) const override { return _dstPixelFormat; }
 
     virtual IBitmapPtr ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t taskNumber = 0 ) override;
-    virtual Expected<IBitmapPtr, std::string> GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) override;
+    virtual Expected<PipelineFrame, std::string> GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) override;
 
 public:
 

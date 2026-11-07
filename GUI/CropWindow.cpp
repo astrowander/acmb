@@ -1,4 +1,5 @@
 #include "CropWindow.h"
+#include "PipelineFrameGeometry.h"
 #include "CropPreviewInteraction.h"
 #include "MainWindow.h"
 #include "Serializer.h"
@@ -61,16 +62,17 @@ void CropWindow::OnKeyframeCommited()
     InsertOrAssignSettings(GetPreviewedFrameNumber(), _dstRect );
 }
 
-IBitmapPtr CropWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t frameIndex )
+PipelineFrame CropWindow::ProcessFrameFromPrimaryInput(PipelineFrame source, size_t frameIndex)
 {
-    auto interpolatedSettings = GetInterpolatedSettings( int( frameIndex ) );
+    if (source.bitmap->GetPixelFormat() == PixelFormat::Bayer16)
+        source.bitmap = DebayerTransform::Debayer(source.bitmap, source.bitmap->GetCameraSettings());
+    const auto rect = GetInterpolatedSettings(int(frameIndex));
+    return TransformFrameGeometry(source, [&](IBitmapPtr bitmap) { return CropTransform::Crop(bitmap, rect); });
+}
 
-    if ( pSource->GetPixelFormat() == PixelFormat::Bayer16 )
-    {
-        pSource = DebayerTransform::Debayer(pSource, pSource->GetCameraSettings());
-    }
-
-    return CropTransform::Crop( pSource, interpolatedSettings);
+IBitmapPtr CropWindow::ProcessBitmapFromPrimaryInput(IBitmapPtr source, size_t frameIndex)
+{
+    return ProcessFrameFromPrimaryInput({source, nullptr}, frameIndex).bitmap;
 }
 
 void CropWindow::Serialize( std::ostream& out ) const
@@ -95,15 +97,15 @@ int CropWindow::GetSerializedStringSize() const
             + SettingsInterpolationUser<CropTransform>::GetSerializedStringSize();
 }
 
-Expected<IBitmapPtr, std::string> CropWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> CropWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
 {
-    auto pInputBitmapOrErr = GetInputPreview(true, true, isCanceled);
+    auto pInputBitmapOrErr = GetInputPreviewFrame(true, true, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 
     if ( forNextElement )
     {
-        auto pInputBitmap = pInputBitmapOrErr.value();
+        auto pInputBitmap = pInputBitmapOrErr->bitmap;
 
         const Size inputPreviewSize{ int(pInputBitmap->GetWidth()), int(pInputBitmap->GetHeight()) };
         const auto inputSizeExp = GetInput()->GetBitmapSize();
@@ -122,12 +124,15 @@ Expected<IBitmapPtr, std::string> CropWindow::GeneratePreviewBitmap(bool forNext
             .height = std::clamp(int(_dstRect.height * yFactor), 1, inputPreviewSize.height - cropArea.y)
         };
 
-        auto pCroppedBitmap = CropTransform::Crop(pInputBitmap, cropArea);
+        const auto cropped = TransformFrameGeometry(*pInputBitmapOrErr,
+            [&](IBitmapPtr bitmap) { return CropTransform::Crop(bitmap, cropArea); });
+        if (fullSize) return cropped;
         const Size finalSize = ResizeTransform::GetSizeWithPreservedRatio(Size{ cropArea.width, cropArea.height }, inputPreviewSize);
-        return ResizeTransform::Resize(pCroppedBitmap, finalSize);
+        return TransformFrameGeometry(cropped,
+            [&](IBitmapPtr bitmap) { return ResizeTransform::Resize(bitmap, finalSize); });
     }
 
-    return pInputBitmapOrErr.value()->Clone();
+    return pInputBitmapOrErr->CloneImage();
 }
 
 Expected<Size, std::string> CropWindow::GetBitmapSize()

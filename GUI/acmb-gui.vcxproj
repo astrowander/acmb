@@ -182,6 +182,9 @@
     <ClInclude Include="ConverterWindow.h" />
     <ClInclude Include="SelectSkyGroundWindow.h" />
     <ClInclude Include="SkyGroundSelection.h" />
+    <ClInclude Include="SkyGroundMask.h" />
+    <ClInclude Include="PipelineFrame.h" />
+    <ClInclude Include="PipelineFrameGeometry.h" />
     <ClInclude Include="CropWindow.h" />
     <ClInclude Include="CropPreviewInteraction.h" />
     <ClInclude Include="DeflickerWindow.h" />

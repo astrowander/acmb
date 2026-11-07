@@ -8,6 +8,7 @@ SelectSkyGroundWindow::SelectSkyGroundWindow() : PipelineElementWindow("Select S
 
 void SelectSkyGroundWindow::DrawPipelineElementControls()
 {
+    std::lock_guard lock(_selectionMutex);
     UI::DragFloat("Feather width (px)", &_selection.featherWidth, 1, 0, 65535,
         "Full transition width in source-image pixels", this);
     UI::Checkbox("Mask only", &_maskOnly, "White: sky. Black: ground.", this);
@@ -25,28 +26,41 @@ void SelectSkyGroundWindow::DrawPipelineElementControls()
     }, "Restore a horizontal horizon", this);
 }
 
-Expected<IBitmapPtr, std::string> SelectSkyGroundWindow::GeneratePreviewBitmap(
-    bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+PipelineFrame SelectSkyGroundWindow::ProcessFrameFromPrimaryInput(PipelineFrame source, size_t)
 {
-    const auto selection = _selection;
-    const bool maskOnly = _maskOnly;
-    auto input = GetInputPreview(true, fullSize, isCanceled);
-    if (!input || forNextElement || !maskOnly) return input;
+    source.Validate();
+    source.skyMask = _maskCache.Get(GetSelection(), source.bitmap->GetWidth(),
+        source.bitmap->GetHeight(), source.bitmap->GetHeight(),
+        [] { return MainWindow::GetInstance().IsProcessingCancelled(); });
+    return source;
+}
+
+IBitmapPtr SelectSkyGroundWindow::GetPreviewDisplayBitmap(const PipelineFrame& frame) const
+{
+    std::lock_guard lock(_selectionMutex);
+    return _maskOnly && frame.skyMask ? frame.skyMask->Clone() : frame.bitmap;
+}
+
+Expected<PipelineFrame, std::string> SelectSkyGroundWindow::GeneratePreviewFrame(
+    bool, bool fullSize, std::function<bool()> isCanceled)
+{
+    const auto selection = GetSelection();
+    auto input = GetInputPreviewFrame(true, fullSize, isCanceled);
+    if (!input) return unexpected(input.error());
     auto size = GetInput()->GetBitmapSize();
     if (!size) return unexpected(size.error());
-    auto mask = IBitmap::Create((*input)->GetWidth(), (*input)->GetHeight(), PixelFormat::Gray8);
-    for (uint32_t y = 0; y < mask->GetHeight(); ++y) {
-        if (isCanceled()) return unexpected("Preview canceled");
-        auto row = reinterpret_cast<unsigned char*>(mask->GetPlanarScanline(y));
-        for (uint32_t x = 0; x < mask->GetWidth(); ++x)
-            row[x] = static_cast<unsigned char>(std::lround(255 * selection.SkyWeight(
-                (x + 0.5f) / mask->GetWidth(), (y + 0.5f) / mask->GetHeight(), float(size->height))));
+    try {
+        input->skyMask = _maskCache.Get(selection, input->bitmap->GetWidth(),
+            input->bitmap->GetHeight(), size->height, isCanceled);
+        return *input;
+    } catch (const std::exception& e) {
+        return unexpected(e.what());
     }
-    return mask;
 }
 
 bool SelectSkyGroundWindow::DrawPreviewInteraction(ImVec2 origin, ImVec2 size)
 {
+    std::lock_guard lock(_selectionMutex);
     if (size.x <= 0 || size.y <= 0) return false;
     ImGui::SetCursorScreenPos(origin);
     ImGui::InvisibleButton("##HorizonEditor", size, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_EnableNav);
@@ -85,6 +99,7 @@ bool SelectSkyGroundWindow::DrawPreviewInteraction(ImVec2 origin, ImVec2 size)
 
 void SelectSkyGroundWindow::DrawOnPreviewImage(ImDrawList* draw, ImVec2 origin, ImVec2 size)
 {
+    std::lock_guard lock(_selectionMutex);
     draw->PushClipRect(origin, {origin.x + size.x, origin.y + size.y}, true);
     const auto screen = [&](float x, float y) { return ImVec2{origin.x + x * size.x, origin.y + y * size.y}; };
     auto inputSize = GetBitmapSize();
@@ -118,6 +133,7 @@ void SelectSkyGroundWindow::DrawOnPreviewImage(ImDrawList* draw, ImVec2 origin, 
 
 void SelectSkyGroundWindow::Serialize(std::ostream& out) const
 {
+    std::lock_guard lock(_selectionMutex);
     PipelineElementWindow::Serialize(out);
     gui::Serialize(_selection.points, out);
     gui::Serialize(_selection.featherWidth, out);
@@ -126,6 +142,7 @@ void SelectSkyGroundWindow::Serialize(std::ostream& out) const
 }
 bool SelectSkyGroundWindow::Deserialize(std::istream& in)
 {
+    std::lock_guard lock(_selectionMutex);
     if (!PipelineElementWindow::Deserialize(in)) return false;
     const int count = gui::Deserialize<int>(in, _remainingBytes);
     if (count < 2 || count > _remainingBytes / int(sizeof(HorizonPoint))) return false;
@@ -143,6 +160,7 @@ bool SelectSkyGroundWindow::Deserialize(std::istream& in)
 }
 int SelectSkyGroundWindow::GetSerializedStringSize() const
 {
+    std::lock_guard lock(_selectionMutex);
     return PipelineElementWindow::GetSerializedStringSize() + gui::GetSerializedStringSize(_selection.points)
         + sizeof(float) + 2 * sizeof(bool);
 }

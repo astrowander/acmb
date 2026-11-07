@@ -4,6 +4,7 @@
 #include "MenuItemsHolder.h"
 #include "Texture.h"
 #include "AsyncWorker.h"
+#include "PipelineFrame.h"
 
 #include "./../Core/bitmap.h"
 #include "./../Core/imageparams.h"
@@ -87,18 +88,25 @@ protected:
 
     virtual void DrawPipelineElementControls() = 0;
     virtual void DrawElementAuxiliaryUi() {}
+    virtual IBitmapPtr GetPreviewDisplayBitmap(const PipelineFrame& frame) const { return frame.bitmap; }
     virtual PixelFormat GetOutputPixelFormat(PixelFormat input) const { return input; }
     
-    virtual Expected<IBitmapPtr, std::string> RunTask( size_t i );
+    virtual Expected<PipelineFrame, std::string> RunTask( size_t i );
+    virtual PipelineFrame ProcessFrameFromPrimaryInput(PipelineFrame source, size_t taskNumber);
     virtual IBitmapPtr ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t taskNumber = 0 ) = 0;
     virtual ImGuiWindowFlags flags() const override { return ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoDecoration; }
     virtual bool DrawHeader() override;
 
 public:
 
-    Expected<IBitmapPtr, std::string> RunTaskAndReportProgress( size_t i );
+    // Bitmap adapters are for consumers which deliberately do not need region data.
+    Expected<IBitmapPtr, std::string> RunTaskAndReportProgress(size_t i);
+    Expected<IBitmapPtr, std::string> GeneratePreviewBitmap(bool forNextElement, bool fullSize,
+        std::function<bool()> isCanceled);
 
-    Expected<IBitmapPtr, std::string> GetInputPreview(bool forNextElement, bool fullSize, std::function<bool()> isCanceled) const;
+    Expected<PipelineFrame, std::string> RunFrameAndReportProgress( size_t i );
+
+    Expected<PipelineFrame, std::string> GetInputPreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled) const;
     std::shared_ptr<PipelineElementWindow> GetInput() const;
     void SetInput( std::shared_ptr<PipelineElementWindow> pPrimaryInput );
 
@@ -178,7 +186,7 @@ public:
 
     virtual bool DrawPreviewInteraction(ImVec2 topLeftPos, ImVec2 previewSize) { return false; }
 
-    virtual Expected<IBitmapPtr, std::string> GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) = 0;
+    virtual Expected<PipelineFrame, std::string> GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) = 0;
 
 protected:
     virtual void DrawDialog() override;

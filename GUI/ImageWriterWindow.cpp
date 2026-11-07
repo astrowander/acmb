@@ -307,7 +307,7 @@ std::vector<std::string> ImageWriterWindow::ExportAllImages()
     std::vector<std::string> res;
     for ( size_t i = 0; i < _taskCount; ++i )
     {
-        const auto taskRes = RunTaskAndReportProgress( i );
+        const auto taskRes = RunFrameAndReportProgress( i );
         if ( !taskRes.has_value() )
         {
             res.push_back( taskRes.error() );
@@ -333,9 +333,9 @@ void ImageWriterWindow::ResetTasks()
     _pEncoder.reset();
 }
 
-Expected<IBitmapPtr, std::string> ImageWriterWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> ImageWriterWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
 {
-    auto pInputBitmapOrErr = GetInputPreview(true, fullSize, isCanceled);
+    auto pInputBitmapOrErr = GetInputPreviewFrame(true, fullSize, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 

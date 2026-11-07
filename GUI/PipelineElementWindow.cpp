@@ -25,12 +25,34 @@ PipelineElementWindow::PipelineElementWindow(const std::string& name)
 {
 }
 
-Expected<IBitmapPtr, std::string> PipelineElementWindow::RunTaskAndReportProgress( size_t i )
+Expected<IBitmapPtr, std::string> PipelineElementWindow::RunTaskAndReportProgress(size_t i)
 {
-    Expected<IBitmapPtr, std::string> res;
+    auto result = RunFrameAndReportProgress(i);
+    if (!result) return unexpected(result.error());
+    return result->bitmap;
+}
+
+Expected<IBitmapPtr, std::string> PipelineElementWindow::GeneratePreviewBitmap(bool forNextElement,
+    bool fullSize, std::function<bool()> isCanceled)
+{
+    auto result = GeneratePreviewFrame(forNextElement, fullSize, isCanceled);
+    if (!result) return unexpected(result.error());
+    return forNextElement ? result->bitmap : GetPreviewDisplayBitmap(*result);
+}
+
+PipelineFrame PipelineElementWindow::ProcessFrameFromPrimaryInput(PipelineFrame source, size_t taskNumber)
+{
+    source.Validate();
+    return source.WithBitmap(ProcessBitmapFromPrimaryInput(source.bitmap, taskNumber));
+}
+
+Expected<PipelineFrame, std::string> PipelineElementWindow::RunFrameAndReportProgress( size_t i )
+{
+    Expected<PipelineFrame, std::string> res;
     try
     {
         res = RunTask( i );
+        if (res) res->Validate();
         if ( MainWindow::GetInstance().IsProcessingCancelled() )
             throw std::runtime_error( "Processing was interrupted" );
     }
@@ -44,7 +66,7 @@ Expected<IBitmapPtr, std::string> PipelineElementWindow::RunTaskAndReportProgres
     return res;
 }
 
-Expected<IBitmapPtr, std::string> PipelineElementWindow::RunTask( size_t i )
+Expected<PipelineFrame, std::string> PipelineElementWindow::RunTask( size_t i )
 {
     const auto pPrimaryInput = GetInput();
     if ( !pPrimaryInput )
@@ -54,13 +76,13 @@ Expected<IBitmapPtr, std::string> PipelineElementWindow::RunTask( size_t i )
     if ( primaryInputTaskCount == 0 )
         return unexpected( "No input frames for the'" + _name + "' element" );
 
-    const auto taskRes = pPrimaryInput->RunTaskAndReportProgress( i );
+    const auto taskRes = pPrimaryInput->RunFrameAndReportProgress( i );
     if ( !taskRes.has_value() )
         return unexpected( taskRes.error() );
 
     try
     {
-        auto res = ProcessBitmapFromPrimaryInput( taskRes.value(), i );
+        auto res = ProcessFrameFromPrimaryInput( taskRes.value(), i );
         if ( !_error.empty() )
             return unexpected( _error );
 
@@ -73,17 +95,17 @@ Expected<IBitmapPtr, std::string> PipelineElementWindow::RunTask( size_t i )
 
 }
 
-Expected<IBitmapPtr, std::string> PipelineElementWindow::GetInputPreview(bool forNextElement, bool fullSize, std::function<bool()> isCanceled) const
+Expected<PipelineFrame, std::string> PipelineElementWindow::GetInputPreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled) const
 {
     auto pInput = GetInput();
     if ( !pInput )
         return unexpected("Primary input of the '" + _name + "' element is not set");
 
-    auto pInputBitmapOrErr = pInput->GeneratePreviewBitmap(forNextElement, fullSize, isCanceled);
+    auto pInputBitmapOrErr = pInput->GeneratePreviewFrame(forNextElement, fullSize, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 
-    return pInputBitmapOrErr.value()->Clone();
+    return pInputBitmapOrErr->CloneImage();
 }
 
 std::shared_ptr<PipelineElementWindow>  PipelineElementWindow::GetInput() const
@@ -295,7 +317,7 @@ std::string PipelineElementWindow::GeneratePreviewBitmapAsync(bool forNextElemen
                 return !reportProgress(std::nullopt);
             };
 
-            auto pPreviewOrErr = self->GeneratePreviewBitmap(forNextElement, fullSize, isCanceled);
+            auto pPreviewOrErr = self->GeneratePreviewFrame(forNextElement, fullSize, isCanceled);
             if ( !pPreviewOrErr.has_value())
             {
                 return pPreviewOrErr.error();
@@ -314,7 +336,7 @@ std::string PipelineElementWindow::GeneratePreviewBitmapAsync(bool forNextElemen
                 return std::string("Preview generation cancelled");
 
             const auto targetSize = targetSizeOrErr.value();
-            auto pPreview = pPreviewOrErr.value();
+            auto pPreview = forNextElement ? pPreviewOrErr->bitmap : self->GetPreviewDisplayBitmap(*pPreviewOrErr);
             if ( !pPreview)
                 return std::string("Preview bitmap is null");
 

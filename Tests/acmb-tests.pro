@@ -39,6 +39,7 @@ SOURCES += \
     TestJpegEncoder.cpp \
     TestNewton2D.cpp \
     TestPipeline.cpp \
+    TestPipelineFrame.cpp \
     TestPpmDecoder.cpp \
     TestPpmEncoder.cpp \
     TestRawDecoder.cpp \

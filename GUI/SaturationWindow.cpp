@@ -17,14 +17,14 @@ void SaturationWindow::DrawPipelineElementControls()
     UI::DragFloat( "Saturation", &_saturationSettings, 0.01f, 0.0f, 4.0f, "Saturation factor", this );
 }
 
-Expected<IBitmapPtr, std::string> SaturationWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> SaturationWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
 {
-    auto pInputBitmapOrErr = GetInputPreview(true, fullSize, isCanceled);
+    auto pInputBitmapOrErr = GetInputPreviewFrame(true, fullSize, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 
-    auto pInputBitmap = pInputBitmapOrErr.value();
-    return SaturationTransform::Saturate( pInputBitmap, _saturationSettings );
+    auto pInputBitmap = pInputBitmapOrErr->bitmap;
+    return pInputBitmapOrErr->WithBitmap(SaturationTransform::Saturate( pInputBitmap, _saturationSettings ));
 }
 
 IBitmapPtr SaturationWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t frameIndex)

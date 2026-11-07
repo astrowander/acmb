@@ -70,13 +70,13 @@ bool DarkFrameWindow::Deserialize( std::istream& in )
     return true;
 }
 
-Expected<IBitmapPtr, std::string> DarkFrameWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> DarkFrameWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
 {
-    auto pInputBitmapOrErr = GetInputPreview(true, fullSize, isCanceled);
+    auto pInputBitmapOrErr = GetInputPreviewFrame(true, fullSize, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 
-    auto pInputBitmap = pInputBitmapOrErr.value();
+    auto pInputBitmap = pInputBitmapOrErr->bitmap;
     
     auto pDarkFrameOrErr = FileListUser::ReadFramePreview(0, { int( pInputBitmap->GetWidth() ), int( pInputBitmap->GetHeight() ) } );
     if ( !pDarkFrameOrErr )
@@ -84,7 +84,7 @@ Expected<IBitmapPtr, std::string> DarkFrameWindow::GeneratePreviewBitmap(bool fo
 
     auto pDarkFrame = pDarkFrameOrErr.value()->Clone();
 
-    return BitmapSubtractor::Subtract( pInputBitmap, {.pBitmapToSubtract = pDarkFrame, .multiplier = _multiplier});
+    return pInputBitmapOrErr->WithBitmap(BitmapSubtractor::Subtract( pInputBitmap, {.pBitmapToSubtract = pDarkFrame, .multiplier = _multiplier}));
 }
 
 REGISTER_TOOLS_ITEM( DarkFrameWindow )

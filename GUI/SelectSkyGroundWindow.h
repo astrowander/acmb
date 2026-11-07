@@ -1,21 +1,25 @@
 #pragma once
 #include "PipelineElementWindow.h"
-#include "SkyGroundSelection.h"
+#include "SkyGroundMask.h"
 
 ACMB_GUI_NAMESPACE_BEGIN
 class SelectSkyGroundWindow : public PipelineElementWindow
 {
+    mutable std::recursive_mutex _selectionMutex;
     SkyGroundSelection _selection;
+    SkyGroundMaskCache _maskCache;
     bool _maskOnly = false;
     bool _showOverlay = true;
     int _selected = -1;
     bool _previewFocused = false;
+    IBitmapPtr GetPreviewDisplayBitmap(const PipelineFrame& frame) const override;
+    PipelineFrame ProcessFrameFromPrimaryInput(PipelineFrame source, size_t) override;
     IBitmapPtr ProcessBitmapFromPrimaryInput(IBitmapPtr source, size_t) override { return source; }
-    Expected<IBitmapPtr, std::string> GeneratePreviewBitmap(bool forNextElement, bool fullSize,
+    Expected<PipelineFrame, std::string> GeneratePreviewFrame(bool forNextElement, bool fullSize,
         std::function<bool()> isCanceled) override;
 public:
     SelectSkyGroundWindow();
-    const SkyGroundSelection& GetSelection() const { return _selection; }
+    SkyGroundSelection GetSelection() const { std::lock_guard lock(_selectionMutex); return _selection; }
     void DrawPipelineElementControls() override;
     void DrawOnPreviewImage(ImDrawList*, ImVec2, ImVec2) override;
     bool HasPreviewKeyboardFocus() const override { return _previewFocused; }
