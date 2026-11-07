@@ -21,6 +21,30 @@ BEGIN_TEST(FeatherUsesSourcePixels)
     EXPECT_TRUE(s.SkyWeight(0.5f, 0.49f, 1000) == 1);
     EXPECT_TRUE(s.SkyWeight(0.5f, 0.51f, 1000) == 0);
 END_TEST
+BEGIN_TEST(FeatherPositionAnchorsTransitionToHorizon)
+    acmb::gui::SkyGroundSelection s;
+    s.featherWidth = 100;
+    s.featherFrom = acmb::gui::FeatherFrom::Top;
+    EXPECT_NEAR(s.SkyWeight(0.5f, 0.5f, 1000), 1.0f, 0.0001f);
+    EXPECT_NEAR(s.SkyWeight(0.5f, 0.55f, 1000), 0.5f, 0.0001f);
+    EXPECT_NEAR(s.SkyWeight(0.5f, 0.6f, 1000), 0.0f, 0.0001f);
+    s.featherFrom = acmb::gui::FeatherFrom::Bottom;
+    EXPECT_NEAR(s.SkyWeight(0.5f, 0.4f, 1000), 1.0f, 0.0001f);
+    EXPECT_NEAR(s.SkyWeight(0.5f, 0.45f, 1000), 0.5f, 0.0001f);
+    EXPECT_NEAR(s.SkyWeight(0.5f, 0.5f, 1000), 0.0f, 0.0001f);
+    s.featherFrom = acmb::gui::FeatherFrom::Center;
+    EXPECT_NEAR(s.SkyWeight(0.5f, 0.45f, 1000), 1.0f, 0.0001f);
+    EXPECT_NEAR(s.SkyWeight(0.5f, 0.5f, 1000), 0.5f, 0.0001f);
+    EXPECT_NEAR(s.SkyWeight(0.5f, 0.55f, 1000), 0.0f, 0.0001f);
+END_TEST
+BEGIN_TEST(ZeroFeatherKeepsHardHorizonForEveryPosition)
+    acmb::gui::SkyGroundSelection s;
+    for (auto position : {acmb::gui::FeatherFrom::Top, acmb::gui::FeatherFrom::Center, acmb::gui::FeatherFrom::Bottom}) {
+        s.featherFrom = position;
+        EXPECT_EQ(s.SkyWeight(0.5f, 0.49f, 1000), 1.0f);
+        EXPECT_EQ(s.SkyWeight(0.5f, 0.51f, 1000), 0.0f);
+    }
+END_TEST
 BEGIN_TEST(PointsCannotCrossOrShareX)
     acmb::gui::SkyGroundSelection s;
     EXPECT_TRUE(s.Add({0.5f, 0.6f}) == 1);
@@ -38,6 +62,9 @@ BEGIN_TEST(InvalidSavedSelectionsAreRejected)
     EXPECT_TRUE(!s.Valid());
     s = {};
     s.points[0].y = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_TRUE(!s.Valid());
+    s = {};
+    s.featherFrom = acmb::gui::FeatherFrom(99);
     EXPECT_TRUE(!s.Valid());
 END_TEST
 END_SUITE

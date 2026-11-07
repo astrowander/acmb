@@ -143,6 +143,10 @@ public:
     virtual Expected<Size, std::string> GetBitmapSize();
     virtual Expected<ImageParams, std::string> GetImageParams();
 
+    // Capability follows pipeline topology; inspecting settings must not process an image.
+    virtual bool HasSkyGroundMask() const { auto input = GetInput(); return input && input->HasSkyGroundMask(); }
+    bool HasInputSkyGroundMask() const { auto input = GetInput(); return input && input->HasSkyGroundMask(); }
+
     virtual void OnInputChanged() {}
 
     virtual void OnPreviewedFrameNumberChanged( int val );

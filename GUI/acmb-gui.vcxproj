@@ -142,6 +142,8 @@
     <ClCompile Include="BitmapHealerWindow.cpp" />
     <ClCompile Include="CenterObjectWindow.cpp" />
     <ClCompile Include="ConverterWindow.cpp" />
+    <ClCompile Include="RegionalProcessing.cpp" />
+    <ClCompile Include="RegionalStacker.cpp" />
     <ClCompile Include="SelectSkyGroundWindow.cpp" />
     <ClCompile Include="CropWindow.cpp" />
     <ClCompile Include="DeflickerWindow.cpp" />
@@ -184,6 +186,9 @@
     <ClInclude Include="SkyGroundSelection.h" />
     <ClInclude Include="SkyGroundMask.h" />
     <ClInclude Include="PipelineFrame.h" />
+    <ClInclude Include="RegionalProcessing.h" />
+    <ClInclude Include="RegionalStacker.h" />
+    <ClInclude Include="RegionalSettingsUi.h" />
     <ClInclude Include="PipelineFrameGeometry.h" />
     <ClInclude Include="CropWindow.h" />
     <ClInclude Include="CropPreviewInteraction.h" />

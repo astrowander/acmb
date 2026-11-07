@@ -29,6 +29,7 @@ SOURCES += \
     TestAdaptivePanels.cpp \
     TestPipelineEditing.cpp \
     TestSkyGroundSelection.cpp \
+    TestRegionalSettingsUi.cpp \
     TestGuiInteractions.cpp \
     TestDarkFrameAdjustment.cpp \
     TestScrollablePanels.cpp \

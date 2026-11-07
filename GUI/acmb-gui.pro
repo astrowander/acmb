@@ -33,6 +33,8 @@ SOURCES += \
         ConverterWindow.cpp \
         CropWindow.cpp \
         SelectSkyGroundWindow.cpp \
+        RegionalProcessing.cpp \
+        RegionalStacker.cpp \
         FileDialog.cpp \
         FlatFieldWindow.cpp \
         FontRegistry.cpp \
@@ -67,6 +69,9 @@ HEADERS += \
     SkyGroundSelection.h \
     SkyGroundMask.h \
     PipelineFrame.h \
+    RegionalProcessing.h \
+    RegionalStacker.h \
+    RegionalSettingsUi.h \
     PipelineFrameGeometry.h \
     CropPreviewInteraction.h \
     FileDialog.h \

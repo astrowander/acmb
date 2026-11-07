@@ -55,6 +55,8 @@
     <ClCompile Include="ConverterWindow.cpp">
       <Filter>Resource Files\ToolWindows</Filter>
     </ClCompile>
+    <ClCompile Include="RegionalProcessing.cpp" />
+    <ClCompile Include="RegionalStacker.cpp" />
     <ClCompile Include="SelectSkyGroundWindow.cpp" />
     <ClCompile Include="CropWindow.cpp">
       <Filter>Resource Files\ToolWindows</Filter>
@@ -167,6 +169,9 @@
     <ClInclude Include="SkyGroundSelection.h" />
     <ClInclude Include="SkyGroundMask.h" />
     <ClInclude Include="PipelineFrame.h" />
+    <ClInclude Include="RegionalProcessing.h" />
+    <ClInclude Include="RegionalStacker.h" />
+    <ClInclude Include="RegionalSettingsUi.h" />
     <ClInclude Include="PipelineFrameGeometry.h" />
     <ClInclude Include="CropWindow.h">
       <Filter>Resource Files\ToolWindows</Filter>

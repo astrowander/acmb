@@ -19,6 +19,7 @@ class SelectSkyGroundWindow : public PipelineElementWindow
         std::function<bool()> isCanceled) override;
 public:
     SelectSkyGroundWindow();
+    bool HasSkyGroundMask() const override { return true; }
     SkyGroundSelection GetSelection() const { std::lock_guard lock(_selectionMutex); return _selection; }
     void DrawPipelineElementControls() override;
     void DrawOnPreviewImage(ImDrawList*, ImVec2, ImVec2) override;

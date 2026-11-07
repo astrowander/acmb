@@ -46,6 +46,7 @@
     <ClCompile Include="TestAdaptivePanels.cpp" />
     <ClCompile Include="TestPipelineEditing.cpp" />
     <ClCompile Include="TestSkyGroundSelection.cpp" />
+    <ClCompile Include="TestRegionalSettingsUi.cpp" />
     <ClCompile Include="TestGuiInteractions.cpp" />
     <ClCompile Include="TestDarkFrameAdjustment.cpp" />
     <ClCompile Include="TestScrollablePanels.cpp" />

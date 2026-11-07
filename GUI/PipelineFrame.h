@@ -21,6 +21,8 @@ struct PipelineFrame
 
     PipelineFrame WithBitmap(IBitmapPtr output) const
     {
+        if (output && bitmap && !output->GetCameraSettings())
+            output->SetCameraSettings(bitmap->GetCameraSettings());
         PipelineFrame result{output, output ? skyMask : nullptr};
         result.Validate();
         return result;

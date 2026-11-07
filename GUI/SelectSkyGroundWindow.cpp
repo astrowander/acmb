@@ -11,6 +11,15 @@ void SelectSkyGroundWindow::DrawPipelineElementControls()
     std::lock_guard lock(_selectionMutex);
     UI::DragFloat("Feather width (px)", &_selection.featherWidth, 1, 0, 65535,
         "Full transition width in source-image pixels", this);
+    ImGui::TextUnformatted("Horizon position");
+    UI::SetTooltipIfHovered("Position of the drawn horizon within the feathered transition.", MainWindow::cMenuScaling);
+    int featherFrom = int(_selection.featherFrom);
+    UI::RadioButton("Top", &featherFrom, int(FeatherFrom::Top), "The horizon is the top of the transition", this);
+    ImGui::SameLine();
+    UI::RadioButton("Center", &featherFrom, int(FeatherFrom::Center), "The horizon is the center of the transition", this);
+    ImGui::SameLine();
+    UI::RadioButton("Bottom", &featherFrom, int(FeatherFrom::Bottom), "The horizon is the bottom of the transition", this);
+    _selection.featherFrom = FeatherFrom(featherFrom);
     UI::Checkbox("Mask only", &_maskOnly, "White: sky. Black: ground.", this);
     UI::Checkbox("Show overlay", &_showOverlay, "Blue: sky. Orange: ground.", this);
     ImGui::TextWrapped("Click to add a point. Drag to move. Select a point and press Delete, or right-click it, to remove.");
@@ -109,11 +118,12 @@ void SelectSkyGroundWindow::DrawOnPreviewImage(ImDrawList* draw, ImVec2 origin, 
         for (float x = 0; x < size.x; x += 2) {
             const float x2 = std::min(x + 2, size.x);
             const float h = _selection.Height((x + x2) * 0.5f / size.x);
-            const float top = std::clamp(h - feather * 0.5f, 0.0f, 1.0f);
-            const float bottom = std::clamp(h + feather * 0.5f, 0.0f, 1.0f);
-            draw->AddRectFilled(screen(x / size.x, 0), screen(x2 / size.x, top), sky);
+            const float top = h - feather * _selection.FeatherAboveFraction();
+            const float bottom = top + feather;
+            draw->AddRectFilled(screen(x / size.x, 0), screen(x2 / size.x, std::clamp(top, 0.0f, 1.0f)), sky);
+            // Clip the untrimmed gradient so transitions at image edges retain their position.
             draw->AddRectFilledMultiColor(screen(x / size.x, top), screen(x2 / size.x, bottom), sky, sky, ground, ground);
-            draw->AddRectFilled(screen(x / size.x, bottom), screen(x2 / size.x, 1), ground);
+            draw->AddRectFilled(screen(x / size.x, std::clamp(bottom, 0.0f, 1.0f)), screen(x2 / size.x, 1), ground);
         }
     }
     ImVec2 previous = screen(0, _selection.points.front().y);
@@ -139,6 +149,7 @@ void SelectSkyGroundWindow::Serialize(std::ostream& out) const
     gui::Serialize(_selection.featherWidth, out);
     gui::Serialize(_maskOnly, out);
     gui::Serialize(_showOverlay, out);
+    gui::Serialize(_selection.featherFrom, out);
 }
 bool SelectSkyGroundWindow::Deserialize(std::istream& in)
 {
@@ -153,6 +164,11 @@ bool SelectSkyGroundWindow::Deserialize(std::istream& in)
     selection.featherWidth = gui::Deserialize<float>(in, _remainingBytes);
     _maskOnly = gui::Deserialize<bool>(in, _remainingBytes);
     _showOverlay = gui::Deserialize<bool>(in, _remainingBytes);
+    // Projects saved before positioning was introduced use a centered transition.
+    if (_remainingBytes > 0) {
+        if (_remainingBytes < int(sizeof(FeatherFrom))) return false;
+        selection.featherFrom = gui::Deserialize<FeatherFrom>(in, _remainingBytes);
+    }
     if (!in || !selection.Valid()) return false;
     _selection = std::move(selection);
     _selected = -1;
@@ -162,7 +178,7 @@ int SelectSkyGroundWindow::GetSerializedStringSize() const
 {
     std::lock_guard lock(_selectionMutex);
     return PipelineElementWindow::GetSerializedStringSize() + gui::GetSerializedStringSize(_selection.points)
-        + sizeof(float) + 2 * sizeof(bool);
+        + sizeof(float) + 2 * sizeof(bool) + sizeof(FeatherFrom);
 }
 REGISTER_TOOLS_ITEM(SelectSkyGroundWindow);
 ACMB_GUI_NAMESPACE_END

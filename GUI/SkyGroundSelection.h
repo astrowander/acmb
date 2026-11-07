@@ -5,6 +5,8 @@
 
 namespace acmb::gui
 {
+enum class FeatherFrom : int { Top, Center, Bottom };
+
 struct HorizonPoint { float x, y; bool operator==(const HorizonPoint&) const = default; };
 
 // Normalized coordinates; feather is the full vertical transition width in pixels.
@@ -12,6 +14,7 @@ struct SkyGroundSelection
 {
     std::vector<HorizonPoint> points{{0.0f, 0.5f}, {1.0f, 0.5f}};
     float featherWidth = 0.0f;
+    FeatherFrom featherFrom = FeatherFrom::Center;
     bool operator==(const SkyGroundSelection&) const = default;
     static constexpr float minSpacing = 0.00001f;
 
@@ -26,12 +29,27 @@ struct SkyGroundSelection
         return left.y + (right->y - left.y) * (x - left.x) / (right->x - left.x);
     }
 
+    // Fraction of the transition above the drawn horizon.
+    float FeatherAboveFraction() const
+    {
+        switch (featherFrom) {
+        case FeatherFrom::Top: return 0.0f;
+        case FeatherFrom::Bottom: return 1.0f;
+        default: return 0.5f;
+        }
+    }
+
+    float SkyWeightAtHeight(float horizon, float y, float imageHeight) const
+    {
+        const float distance = (horizon - y) * imageHeight;
+        if (featherWidth <= 0) return distance >= 0 ? 1.0f : 0.0f;
+        const float t = std::clamp(1.0f - FeatherAboveFraction() + distance / featherWidth, 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    }
+
     float SkyWeight(float x, float y, float imageHeight) const
     {
-        const float distance = (Height(x) - y) * imageHeight;
-        if (featherWidth <= 0) return distance >= 0 ? 1.0f : 0.0f;
-        const float t = std::clamp(0.5f + distance / featherWidth, 0.0f, 1.0f);
-        return t * t * (3.0f - 2.0f * t);
+        return SkyWeightAtHeight(Height(x), y, imageHeight);
     }
 
     int Add(HorizonPoint p)
@@ -56,6 +74,7 @@ struct SkyGroundSelection
 
     bool Valid() const
     {
+        if (featherFrom != FeatherFrom::Top && featherFrom != FeatherFrom::Center && featherFrom != FeatherFrom::Bottom) return false;
         if (points.size() < 2 || !std::isfinite(featherWidth) || featherWidth < 0) return false;
         for (size_t i = 0; i < points.size(); ++i)
             if (!std::isfinite(points[i].x) || !std::isfinite(points[i].y) ||

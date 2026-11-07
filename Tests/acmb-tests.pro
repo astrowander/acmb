@@ -40,6 +40,9 @@ SOURCES += \
     TestNewton2D.cpp \
     TestPipeline.cpp \
     TestPipelineFrame.cpp \
+    TestRegionalProcessing.cpp \
+    ../GUI/RegionalProcessing.cpp \
+    ../GUI/RegionalStacker.cpp \
     TestPpmDecoder.cpp \
     TestPpmEncoder.cpp \
     TestRawDecoder.cpp \

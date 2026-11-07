@@ -19,12 +19,7 @@ inline RegionMask RasterizeSkyGroundMask(const SkyGroundSelection& selection, ui
         if (isCanceled && isCanceled()) throw std::runtime_error("Preview canceled");
         auto row = reinterpret_cast<uint16_t*>(mask->GetPlanarScanline(y));
         for (uint32_t x = 0; x < width; ++x) {
-            const float distance = (horizon[x] - (y + 0.5f) / height) * sourceHeight;
-            float weight = distance >= 0 ? 1.0f : 0.0f;
-            if (selection.featherWidth > 0) {
-                const float t = std::clamp(0.5f + distance / selection.featherWidth, 0.0f, 1.0f);
-                weight = t * t * (3.0f - 2.0f * t);
-            }
+            const float weight = selection.SkyWeightAtHeight(horizon[x], (y + 0.5f) / height, float(sourceHeight));
             row[x] = static_cast<uint16_t>(std::lround(65535 * weight));
         }
     }

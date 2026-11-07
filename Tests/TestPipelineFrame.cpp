@@ -47,13 +47,38 @@ BEGIN_TEST(CacheTracksSelectionResolutionAndSourceHeight)
     auto canceled = [&] { cache.Get(selection, 8, 8, 160, [] { return true; }); };
     ASSERT_THROWS(canceled, std::runtime_error);
 END_TEST
+BEGIN_TEST(FeatherPositionsMatchPreviewExportAndInvalidateCache)
+    gui::SkyGroundSelection selection;
+    selection.featherWidth = 40;
+    gui::SkyGroundMaskCache cache;
+    gui::RegionMask previous;
+    for (auto position : {gui::FeatherFrom::Top, gui::FeatherFrom::Center, gui::FeatherFrom::Bottom}) {
+        selection.featherFrom = position;
+        auto preview = cache.Get(selection, 7, 11, 99);
+        auto full = gui::RasterizeSkyGroundMask(selection, 21, 99, 99);
+        EXPECT_TRUE(previous != preview);
+        EXPECT_TRUE(preview == cache.Get(selection, 7, 11, 99));
+        for (uint32_t y = 0; y < 11; ++y) {
+            EXPECT_NEAR(double(preview->GetChannel(3,y,0)), double(full->GetChannel(10,y*9+4,0)), 2.0);
+            EXPECT_NEAR(double(preview->GetChannel(3,y,0)), double(std::lround(65535 * selection.SkyWeight(0.5f,(y+0.5f)/11,99))), 2.0);
+        }
+        const auto lineWeight = preview->GetChannel(3,5,0);
+        if (position == gui::FeatherFrom::Top) { EXPECT_EQ(lineWeight,65535); }
+        if (position == gui::FeatherFrom::Center) { EXPECT_NEAR(lineWeight,32768,1); }
+        if (position == gui::FeatherFrom::Bottom) { EXPECT_EQ(lineWeight,0); }
+        previous = preview;
+    }
+END_TEST
 BEGIN_TEST(PhotometricChangesShareMaskAndCloneOnlyImage)
     auto image = IBitmap::Create(16, 16, PixelFormat::RGB24);
+    const auto camera = std::make_shared<CameraSettings>();
+    image->SetCameraSettings(camera);
     gui::PipelineFrame frame{image, gui::RasterizeSkyGroundMask({}, 16, 16, 16)};
     auto output = frame.WithBitmap(SaturationTransform::Saturate(image, 1.5f));
     EXPECT_TRUE(output.skyMask == frame.skyMask);
     auto clone = frame.CloneImage();
     EXPECT_TRUE(clone.bitmap != image && clone.skyMask == frame.skyMask);
+    EXPECT_TRUE(clone.bitmap->GetCameraSettings() == camera);
     auto mismatched = [&] { frame.WithBitmap(IBitmap::Create(8, 8, PixelFormat::Gray8)); };
     ASSERT_THROWS(mismatched, std::invalid_argument);
     EXPECT_TRUE(!frame.WithBitmap(nullptr).skyMask);
