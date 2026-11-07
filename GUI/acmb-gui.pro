@@ -32,6 +32,7 @@ INCLUDEPATH += "./imgui/"\
 SOURCES += \
         ConverterWindow.cpp \
         CropWindow.cpp \
+        SelectSkyGroundWindow.cpp \
         FileDialog.cpp \
         FlatFieldWindow.cpp \
         FontRegistry.cpp \
@@ -62,6 +63,8 @@ SOURCES += \
 HEADERS += \
     ConverterWindow.h \
     CropWindow.h \
+    SelectSkyGroundWindow.h \
+    SkyGroundSelection.h \
     CropPreviewInteraction.h \
     FileDialog.h \
     FlatFieldWindow.h \

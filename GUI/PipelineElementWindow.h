@@ -174,6 +174,8 @@ public:
     // locked. Return true when settings change to invalidate preview and progress.
     // Implementations may submit ImGui items; active items retain mouse capture
     // when the pointer leaves the image.
+    virtual bool HasPreviewKeyboardFocus() const { return false; }
+
     virtual bool DrawPreviewInteraction(ImVec2 topLeftPos, ImVec2 previewSize) { return false; }
 
     virtual Expected<IBitmapPtr, std::string> GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) = 0;

@@ -142,6 +142,7 @@
     <ClCompile Include="BitmapHealerWindow.cpp" />
     <ClCompile Include="CenterObjectWindow.cpp" />
     <ClCompile Include="ConverterWindow.cpp" />
+    <ClCompile Include="SelectSkyGroundWindow.cpp" />
     <ClCompile Include="CropWindow.cpp" />
     <ClCompile Include="DeflickerWindow.cpp" />
     <ClCompile Include="FileDialog.cpp" />
@@ -179,6 +180,8 @@
     <ClInclude Include="BitmapHealerWindow.h" />
     <ClInclude Include="CenterObjectWindow.h" />
     <ClInclude Include="ConverterWindow.h" />
+    <ClInclude Include="SelectSkyGroundWindow.h" />
+    <ClInclude Include="SkyGroundSelection.h" />
     <ClInclude Include="CropWindow.h" />
     <ClInclude Include="CropPreviewInteraction.h" />
     <ClInclude Include="DeflickerWindow.h" />

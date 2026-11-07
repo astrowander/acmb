@@ -55,6 +55,7 @@
     <ClCompile Include="ConverterWindow.cpp">
       <Filter>Resource Files\ToolWindows</Filter>
     </ClCompile>
+    <ClCompile Include="SelectSkyGroundWindow.cpp" />
     <ClCompile Include="CropWindow.cpp">
       <Filter>Resource Files\ToolWindows</Filter>
     </ClCompile>
@@ -162,6 +163,8 @@
     <ClInclude Include="ConverterWindow.h">
       <Filter>Resource Files\ToolWindows</Filter>
     </ClInclude>
+    <ClInclude Include="SelectSkyGroundWindow.h" />
+    <ClInclude Include="SkyGroundSelection.h" />
     <ClInclude Include="CropWindow.h">
       <Filter>Resource Files\ToolWindows</Filter>
     </ClInclude>

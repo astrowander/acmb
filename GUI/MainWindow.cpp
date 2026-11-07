@@ -189,6 +189,8 @@ void MainWindow::ProcessKeyboardEvents()
 {
     if (ImGui::GetIO().WantTextInput || ImGui::IsAnyItemActive())
         return;
+    if (const auto element = GetActiveElement(); element && element->HasPreviewKeyboardFocus())
+        return;
     ProcessSelectionKeys(_selection, GetPipelineSize(), _visibleCellsCount);
     if ( _selection.elementSelected && ImGui::IsKeyPressed( ImGuiKey_Delete ) )
     {
