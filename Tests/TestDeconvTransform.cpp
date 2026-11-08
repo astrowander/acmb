@@ -261,19 +261,17 @@ BEGIN_TEST(SettingsInterpolation)
 DeconvTransform::Settings a{10, 5, 25, 8, 0, {100, 200, 300}};
 DeconvTransform::Settings b{20, 9, 35, 12, 1, {300, 400, 500}};
 a._psfCovarianceStep = 0.01; b._psfCovarianceStep = 0.09;
-a._psfMemoryLimitMB = 32; b._psfMemoryLimitMB = 96;
 auto mid = DeconvTransform::Interpolate(a, b, 0.5);
 EXPECT_TRUE(mid._thresholdPercents == 15 && mid._minStarSize == 7 && mid._maxStarSize == 30 && mid._iterations == 10 && mid._intensity == 0.5);
 EXPECT_TRUE((mid._background == std::array<double, 3>{200, 300, 400}));
 EXPECT_NEAR(0.05, mid._psfCovarianceStep, 1e-12);
-EXPECT_EQ(64, mid._psfMemoryLimitMB);
 auto end = DeconvTransform::Interpolate(a, b, 1);
 EXPECT_TRUE(end._background == b._background);
 EXPECT_TRUE(end._thresholdPercents == b._thresholdPercents && end._minStarSize == b._minStarSize && end._maxStarSize == b._maxStarSize && end._iterations == b._iterations && end._intensity == b._intensity);
 END_TEST
 
 BEGIN_TEST(Validation)
-for (int field = 0; field < 14; ++field)
+for (int field = 0; field < 12; ++field)
 {
     auto invalid = [field]()
     {
@@ -292,8 +290,6 @@ for (int field = 0; field < 14; ++field)
         case 9: settings._psfCovarianceStep = 0; break;
         case 10: settings._psfCovarianceStep = std::numeric_limits<double>::quiet_NaN(); break;
         case 11: settings._psfCovarianceStep = 1.1; break;
-        case 12: settings._psfMemoryLimitMB = 0; break;
-        case 13: settings._psfMemoryLimitMB = 4097; break;
         }
         DeconvTransform::Create(PixelFormat::Gray16, settings);
     };
@@ -611,31 +607,33 @@ EXPECT_TRUE(BitmapsAreEqual(serial, parallel));
 ClearDeconvPSFReuseCache();
 END_TEST
 
+BEGIN_TEST(FixedPSFMemoryCapRejectsBeforeAllocation)
+ClearDeconvPSFReuseCache();
+CheckDeconvPSFMemoryBudget(DeconvTransform::PSFMemoryLimitBytes);
+bool rejected = false;
+try { CheckDeconvPSFMemoryBudget(DeconvTransform::PSFMemoryLimitBytes + 123); }
+catch (const std::length_error&) { rejected = true; }
+EXPECT_TRUE(rejected);
+EXPECT_EQ(DeconvTransform::PSFMemoryLimitBytes + 123, GetDeconvPSFReuseCacheStats().rejectedBytes);
+EXPECT_EQ(size_t(0), GetDeconvPSFReuseCacheStats().bytes);
+ClearDeconvPSFReuseCache();
+END_TEST
+
 BEGIN_TEST(PreparedPSFReuseMemoryBudget)
 ClearDeconvPSFReuseCache();
 DeconvTransform::Settings settings;
 settings._iterations = 1;
-settings._psfMemoryLimitMB = 1;
 auto first = MakeDeconvImage(1);
 DeconvTransform::ApplyTransform(first, settings);
-EXPECT_TRUE(GetDeconvPSFReuseCacheStats().bytes <= 1024 * 1024);
-for (int i = 0; i < 40; ++i)
-{
-    auto image = first->Clone();
-    image->SetChannel(0, 0, 0, 900 + i);
-    DeconvTransform::ApplyTransform(image, settings);
-    EXPECT_TRUE(GetDeconvPSFReuseCacheStats().bytes <= 1024 * 1024);
-}
 const auto before = GetDeconvPSFReuseCacheStats();
-EXPECT_TRUE(before.entries < 41);
+EXPECT_EQ(size_t(1073741824), before.limit);
+EXPECT_TRUE(before.bytes > 0 && before.bytes <= DeconvTransform::PSFMemoryLimitBytes);
+EXPECT_TRUE(before.lastFieldBytes > 0 && before.lastFieldBytes < before.bytes);
 DeconvTransform::ApplyTransform(first, settings);
-EXPECT_EQ(before.builds + 1, GetDeconvPSFReuseCacheStats().builds);
-settings._psfCovarianceStep = 0.001;
-bool rejected = false;
-try { DeconvTransform::ApplyTransform(MakeSpatialPSFImage(), settings); }
-catch (const std::length_error&) { rejected = true; }
-EXPECT_TRUE(rejected);
-EXPECT_TRUE(GetDeconvPSFReuseCacheStats().bytes <= 1024 * 1024);
+const auto after = GetDeconvPSFReuseCacheStats();
+EXPECT_EQ(before.bytes, after.bytes);
+EXPECT_EQ(before.hits + 1, after.hits);
+EXPECT_EQ(size_t(0), after.rejectedBytes);
 ClearDeconvPSFReuseCache();
 END_TEST
 

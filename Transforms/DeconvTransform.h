@@ -8,6 +8,9 @@ ACMB_NAMESPACE_BEGIN
 class DeconvTransform : public BaseTransform
 {
 public:
+    // Per-field and process-wide retained PSF cache budgets. Solver buffers are separate.
+    static constexpr size_t PSFMemoryLimitBytes = size_t(1024) * 1024 * 1024;
+
     struct Settings
     {
         // Detection threshold above the median, in [0, 100].
@@ -21,10 +24,7 @@ public:
         // Zero disables the background term; no automatic median estimation is performed.
         std::array<double, 3> _background = {};
         // Maximum covariance-component difference between models sharing a PSF (pixel^2).
-        double _psfCovarianceStep = 0.5;
-        // Limit for one prepared PSF field and the process-wide retained-field LRU.
-        // Source images, solver buffers and concurrent in-flight fields are separate.
-        int _psfMemoryLimitMB = 256;
+        double _psfCovarianceStep = 0.25;
     };
 
 protected:

@@ -319,7 +319,7 @@ full-application completion checks above.
 ## Deconvolution window integration tests (Windows)
 
 These tests link the actual GUI tools and exercise native-resolution preview requests,
-preview/export equivalence, masks, metadata, cancellation, keyframes, and save/load.
+preview/export equivalence, masks, metadata, cancellation, global settings, and legacy save/load.
 Build the core library first, then from the repository root in PowerShell:
 
 ```powershell

@@ -596,8 +596,7 @@ public:
     PSFCache(int width, int height, size_t memoryLimit)
         : _memoryLimit(memoryLimit)
     {
-        if (size_t(width) * height > memoryLimit / sizeof(int))
-            throw std::length_error("Deconvolution PSF map exceeds memory limit");
+        CheckMemory(sizeof(*this) + size_t(width) * height * sizeof(int));
         _psfIndices.assign(size_t(width) * height, -1);
     }
 
@@ -614,8 +613,7 @@ public:
 
     void CheckMemory(size_t bytes) const
     {
-        if (bytes > _memoryLimit)
-            throw std::length_error("Deconvolution PSFs exceed memory limit; increase PSF tolerance or cache memory");
+        CheckDeconvPSFMemoryBudget(bytes);
     }
 
     const PSF& GetPSF(int px) const
@@ -713,7 +711,7 @@ public:
                     const int size = CalcKernelSize(moments.sigma, moments.L);
                     const size_t bytes = sizeof(PSF) + size_t(size) * size * sizeof(double);
                     if (bytes > _memoryLimit - std::min(_memoryLimit, plannedBytes))
-                        CheckMemory(_memoryLimit + 1);
+                        CheckMemory(plannedBytes + bytes);
                     plannedBytes += bytes;
                     psfIdx = static_cast<int>(representatives.size());
                     representatives.push_back({moments, size});
@@ -793,6 +791,8 @@ std::shared_ptr<const PSFCache> FindPreparedPSFs(IBitmapPtr source, const Deconv
         {
             auto field = it->field;
             pool.entries.splice(pool.entries.begin(), pool.entries, it);
+            pool.stats.lastFieldBytes = field->MemoryUsageBytes();
+            pool.stats.rejectedBytes = 0;
             ++pool.stats.hits;
             return field;
         }
@@ -803,6 +803,8 @@ void StorePreparedPSFs(IBitmapPtr source, const DeconvTransform::Settings& setti
 {
     auto& pool = PSFPool();
     std::lock_guard lock(pool.mutex);
+    pool.stats.lastFieldBytes = field->MemoryUsageBytes();
+    pool.stats.rejectedBytes = 0;
     ++pool.stats.builds;
     pool.Trim(limit);
     const size_t bytes = sizeof(PreparedPSFEntry) + 2 * sizeof(void*) + field->MemoryUsageBytes() + source->GetByteSize();
@@ -822,6 +824,15 @@ void StorePreparedPSFs(IBitmapPtr source, const DeconvTransform::Settings& setti
         std::vector<char>(pixels, pixels + source->GetByteSize()), std::move(field), bytes});
     pool.stats.bytes += bytes;
 }
+}
+
+void CheckDeconvPSFMemoryBudget(size_t bytes)
+{
+    if (bytes <= DeconvTransform::PSFMemoryLimitBytes) return;
+    auto& pool = PSFPool();
+    std::lock_guard lock(pool.mutex);
+    pool.stats.rejectedBytes = bytes;
+    throw std::length_error("Deconvolution PSFs exceed the 1 GiB memory cap; increase PSF tolerance");
 }
 
 PSFReuseCacheStats GetDeconvPSFReuseCacheStats()
@@ -977,7 +988,7 @@ public:
 
         auto pSrcBitmap = std::static_pointer_cast<Bitmap<pixelFormat>>(_pSrcBitmap);
 
-        const size_t memoryLimit = size_t(_settings._psfMemoryLimitMB) * 1024 * 1024;
+        const size_t memoryLimit = DeconvTransform::PSFMemoryLimitBytes;
         auto psfCache = FindPreparedPSFs(pSrcBitmap, _settings, memoryLimit);
         if (!psfCache)
         {
@@ -1059,7 +1070,7 @@ public:
             || _settings._iterations < 0 || !std::isfinite(_settings._intensity)
             || _settings._intensity < 0.0 || _settings._intensity > 1.0
             || !std::isfinite(_settings._psfCovarianceStep) || _settings._psfCovarianceStep <= 0.0
-            || _settings._psfCovarianceStep > 1.0 || _settings._psfMemoryLimitMB < 1 || _settings._psfMemoryLimitMB > 4096)
+            || _settings._psfCovarianceStep > 1.0)
             throw std::invalid_argument("DeconvTransform: invalid settings");
         for (double background : _settings._background)
             if (!std::isfinite(background) || background < 0.0
@@ -1132,7 +1143,6 @@ DeconvTransform::Settings DeconvTransform::Interpolate(const Settings& a, const 
     result._iterations = static_cast<int>(std::round(std::lerp(double(a._iterations), double(b._iterations), t)));
     result._intensity = a._intensity + (b._intensity - a._intensity) * t;
     result._psfCovarianceStep = std::lerp(a._psfCovarianceStep, b._psfCovarianceStep, t);
-    result._psfMemoryLimitMB = static_cast<int>(std::round(std::lerp(double(a._psfMemoryLimitMB), double(b._psfMemoryLimitMB), t)));
     for (size_t c = 0; c < result._background.size(); ++c)
         result._background[c] = std::lerp(a._background[c], b._background[c], t);
     return result;

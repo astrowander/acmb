@@ -4,6 +4,7 @@
 #include "../Transforms/ResizeTransform.h"
 #include "../Transforms/DebayerTransform.h"
 #include "TestAppHost.h"
+#include "../GUI/SettingsInterpolationUser.h"
 #include <sstream>
 #include <cstring>
 #include <cmath>
@@ -19,8 +20,17 @@ public:
     using DeconvWindow::GeneratePreviewFrame;
     using DeconvWindow::ProcessFrameFromPrimaryInput;
     using DeconvWindow::GetCurrentSettings;
-    void SetKeyframe(int index, Settings settings) { InsertOrAssignSettings(index, settings); }
-    void SetSettings(Settings settings) { SetKeyframe(0, settings); OnPreviewedFrameNumberChanged(0); }
+    using DeconvWindow::PickBackground;
+    void SetSettings(Settings settings)
+    {
+        std::stringstream stream(std::ios::in | std::ios::out | std::ios::binary);
+        const std::string name = "Deconvolution";
+        gui::Serialize(int(gui::GetSerializedStringSize(name) + sizeof(int) + sizeof(Settings)), stream);
+        gui::Serialize(name, stream);
+        gui::Serialize(-0x44435634, stream);
+        gui::Serialize(settings, stream);
+        if (!Deserialize(stream)) throw std::runtime_error("Cannot set test settings");
+    }
 };
 
 class NativePreviewSource : public PipelineElementWindow
@@ -112,30 +122,58 @@ EXPECT_TRUE(!canceled.has_value());
 EXPECT_EQ(0, source->calls);
 END_TEST
 
-BEGIN_TEST(SettingsAndKeyframesSurviveSerialization)
+BEGIN_TEST(GlobalSettingsSurviveSerializationAndFrameChanges)
 TestAppHost host;
+auto source = std::make_shared<NativePreviewSource>(MakeNativeFrame());
 DeconvTestWindow tool;
-DeconvTransform::Settings first{17, 3, 35, 4, 0.25, {100, 200, 300}};
-DeconvTransform::Settings last{23, 7, 45, 10, 0.75, {300, 400, 500}};
-first._psfCovarianceStep = 0.1; first._psfMemoryLimitMB = 16;
-last._psfCovarianceStep = 0.2; last._psfMemoryLimitMB = 32;
-tool.SetSettings(first);
-tool.SetKeyframe(10, last);
+tool.SetInput(source);
+DeconvTransform::Settings settings{17, 3, 35, 4, 0.25, {100, 200, 300}};
+settings._psfCovarianceStep = 0.125;
+tool.SetSettings(settings);
+EXPECT_TRUE(dynamic_cast<ISettingsInterpolationUser*>(static_cast<PipelineElementWindow*>(&tool)) == nullptr);
 std::stringstream stream(std::ios::in | std::ios::out | std::ios::binary);
 tool.Serialize(stream);
 EXPECT_EQ(size_t(tool.GetSerializedStringSize() + sizeof(int)), stream.str().size());
 DeconvTestWindow restored;
+restored.SetInput(source);
 EXPECT_TRUE(restored.Deserialize(stream));
+restored.OnPreviewedFrameNumberChanged(10);
 const auto current = restored.GetCurrentSettings();
-EXPECT_TRUE(current._background == first._background && current._intensity == first._intensity && current._thresholdPercents == first._thresholdPercents);
-EXPECT_EQ(first._psfCovarianceStep, current._psfCovarianceStep);
-EXPECT_EQ(first._psfMemoryLimitMB, current._psfMemoryLimitMB);
-EXPECT_TRUE((restored.GetKeyframeNumbers() == std::vector<int>{0, 10}));
+EXPECT_TRUE(current._background == settings._background && current._intensity == settings._intensity);
+EXPECT_EQ(settings._psfCovarianceStep, current._psfCovarianceStep);
 auto frame = MakeNativeFrame();
-const auto result = restored.ProcessFrameFromPrimaryInput(frame, 5);
-const auto expected = DeconvTransform::ApplyTransform(frame.bitmap, DeconvTransform::Interpolate(first, last, 0.5));
-EXPECT_TRUE(SamePixels(expected, result.bitmap));
-EXPECT_TRUE(result.skyMask == frame.skyMask);
+const auto expected = DeconvTransform::ApplyTransform(frame.bitmap, settings);
+for (size_t index : {size_t(0), size_t(5), size_t(10)})
+{
+    const auto result = restored.ProcessFrameFromPrimaryInput(frame, index);
+    EXPECT_TRUE(SamePixels(expected, result.bitmap));
+    EXPECT_TRUE(result.skyMask == frame.skyMask);
+}
+const auto preview = restored.GeneratePreviewFrame(false, false, [] { return false; });
+EXPECT_TRUE(preview.has_value());
+if (preview) { EXPECT_TRUE(SamePixels(expected, preview->bitmap)); }
+END_TEST
+
+BEGIN_TEST(PreviousKeyframesAreDiscarded)
+TestAppHost host;
+DeconvTransform::Settings current;
+current._psfCovarianceStep = 0.125;
+current._background = {123, 456, 789};
+DeconvTransform::Settings oldKeyframe;
+oldKeyframe._psfCovarianceStep = 0.9;
+const std::map<int, DeconvTransform::Settings> track{{0, oldKeyframe}, {10, oldKeyframe}};
+const std::string name = "Deconvolution";
+std::stringstream stream(std::ios::in | std::ios::out | std::ios::binary);
+gui::Serialize(int(gui::GetSerializedStringSize(name) + sizeof(int) + sizeof(current) + gui::GetSerializedStringSize(track)), stream);
+gui::Serialize(name, stream);
+gui::Serialize(-0x44435633, stream);
+gui::Serialize(current, stream);
+gui::Serialize(track, stream);
+DeconvTestWindow restored;
+EXPECT_TRUE(restored.Deserialize(stream));
+EXPECT_EQ(current._psfCovarianceStep, restored.GetCurrentSettings()._psfCovarianceStep);
+EXPECT_TRUE(current._background == restored.GetCurrentSettings()._background);
+EXPECT_EQ(std::streampos(stream.str().size()), stream.tellg());
 END_TEST
 
 BEGIN_TEST(ToolIsRegisteredInCleanup)
@@ -189,7 +227,59 @@ gui::Serialize(track, stream);
 DeconvTestWindow restored;
 EXPECT_TRUE(restored.Deserialize(stream));
 EXPECT_NEAR(0.001, restored.GetCurrentSettings()._psfCovarianceStep, 1e-12);
-EXPECT_TRUE((restored.GetKeyframeNumbers() == std::vector<int>{0, 10}));
+END_TEST
+
+BEGIN_TEST(PreviousSettingsDiscardSavedMemoryCap)
+TestAppHost host;
+struct PreviousSettings
+{
+    double threshold = 17;
+    int minStarSize = 3, maxStarSize = 35, iterations = 4;
+    double intensity = 0.25;
+    std::array<double, 3> background{100, 200, 300};
+    double step = 0.125;
+    int memoryLimitMB = 16;
+};
+const PreviousSettings settings;
+const std::string name = "Deconvolution";
+const std::map<int, PreviousSettings> track{{0, settings}, {10, settings}};
+const int size = gui::GetSerializedStringSize(name) + sizeof(int) + gui::GetSerializedStringSize(settings) + gui::GetSerializedStringSize(track);
+std::stringstream stream(std::ios::in | std::ios::out | std::ios::binary);
+gui::Serialize(size, stream);
+gui::Serialize(name, stream);
+gui::Serialize(-0x44435632, stream);
+gui::Serialize(settings, stream);
+gui::Serialize(track, stream);
+DeconvTestWindow restored;
+EXPECT_TRUE(restored.Deserialize(stream));
+EXPECT_EQ(settings.step, restored.GetCurrentSettings()._psfCovarianceStep);
+EXPECT_TRUE(settings.background == restored.GetCurrentSettings()._background);
+END_TEST
+
+BEGIN_TEST(BackgroundPickerSamplesNativeInput)
+TestAppHost host;
+for (auto format : {PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::RGB24, PixelFormat::RGB48, PixelFormat::Bayer16})
+{
+    auto bitmap = IBitmap::Create(96, 64, format);
+    bitmap->SetCameraSettings(std::make_shared<CameraSettings>());
+    for (uint32_t y = 0; y < 64; ++y)
+        for (uint32_t x = 0; x < 96; ++x)
+            for (uint32_t c = 0; c < ChannelCount(format); ++c)
+                bitmap->SetChannel(x, y, c, x + y + c * 30);
+    auto source = std::make_shared<NativePreviewSource>(PipelineFrame{bitmap, nullptr});
+    DeconvTestWindow tool;
+    tool.SetInput(source);
+    EXPECT_TRUE(tool.PickBackground(0.5f, 0.5f).has_value());
+    EXPECT_TRUE(source->requestedFullSize && source->requestedProcessed);
+    const auto expected = format == PixelFormat::Bayer16 ? DebayerTransform::Debayer(bitmap, bitmap->GetCameraSettings()) : bitmap;
+    const auto settings = tool.GetCurrentSettings();
+    for (uint32_t c = 0; c < ChannelCount(expected->GetPixelFormat()); ++c)
+    {
+        EXPECT_EQ(double(expected->GetChannel(48, 32, c)), settings._background[c]);
+    }
+    EXPECT_TRUE(!tool.PickBackground(1, 0).has_value());
+    EXPECT_TRUE(tool.GetCurrentSettings()._background == settings._background);
+}
 END_TEST
 
 END_SUITE
