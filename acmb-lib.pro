@@ -110,6 +110,7 @@ HEADERS += \
     Transforms/CropTransform.h \
     Transforms/DebayerTransform.h \
     Transforms/DeconvTransform.h \
+    Transforms/DeconvPSF.h \
     Transforms/ResizeTransform.h \
     Transforms/SaturationTransform.h \
     Transforms/basetransform.h \

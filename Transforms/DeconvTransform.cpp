@@ -1,4 +1,5 @@
 #include "DeconvTransform.h"
+#include "DeconvPSF.h"
 #include "converter.h"
 #include "../Registrator/registrator.h"
 #include "../Geometry/delaunator.hpp"
@@ -13,15 +14,6 @@ ACMB_NAMESPACE_BEGIN
 
 static constexpr double epsilon = 1e-6;
 
-struct StarMoments
-{
-    double theta;
-    double L;
-    double sigma;
-
-    auto operator<=>(const StarMoments& rhs) const = default;
-};
-
 struct StarMomentsHasher
 {
     std::size_t operator()(const StarMoments& moments) const
@@ -33,23 +25,37 @@ struct StarMomentsHasher
     }
 };
 
-static std::optional<StarMoments> CalculateStarMoments(const Star::MomentMatrix& m)
+std::optional<StarMoments> CalculateStarMoments(const Star::MomentMatrix& m)
 {
-    const double trace = m.xx + m.yy;
-    const double d = sqrt((m.xx - m.yy) * (m.xx - m.yy) + 4 * m.xy * m.xy);
-    const double lambdaMax = (trace + d) / 2.0;
-    const double lambdaMin = (trace - d) / 2.0;
-
-    if ( lambdaMin <= 0 || lambdaMax <= 0 )
+    if (!std::isfinite(m.xx) || !std::isfinite(m.yy) || !std::isfinite(m.xy)
+        || m.xx <= 0.0 || m.yy <= 0.0)
         return std::nullopt;
 
-    double L2 = 12.0 * (lambdaMax - lambdaMin);
-    if ( L2 < 0.0 )
-        return std::nullopt;    
+    // Scale before checking positive definiteness or decomposing to avoid overflow.
+    const double scale = std::max(m.xx, m.yy);
+    const double xx = m.xx / scale;
+    const double yy = m.yy / scale;
+    const double xy = m.xy / scale;
+    if (!std::isfinite(xy) || std::abs(xy) >= 1.0)
+        return std::nullopt;
+    const double determinant = std::fma(xx, yy, -xy * xy);
+    if (!(determinant > 0.0))
+        return std::nullopt;
 
-    StarMoments res { .theta = 0.5 * atan2(2 * m.xy, m.xx - m.yy),
-                      .L = sqrt(L2),
-                      .sigma = sqrt(lambdaMin) };
+    const double d = std::hypot(xx - yy, 2.0 * xy);
+    const double lambdaMax = (xx + yy + d) / 2.0;
+    // det / lambdaMax avoids cancellation in (trace - discriminant) / 2.
+    const double lambdaMin = determinant / lambdaMax;
+    if (!std::isfinite(lambdaMax) || !std::isfinite(lambdaMin)
+        || lambdaMin <= 0.0 || lambdaMax <= 0.0)
+        return std::nullopt;
+
+    const double rootScale = std::sqrt(scale);
+    StarMoments res { .theta = 0.5 * std::atan2(2.0 * xy, xx - yy),
+                      .L = std::sqrt(12.0 * std::max(0.0, lambdaMax - lambdaMin)) * rootScale,
+                      .sigma = std::sqrt(lambdaMin) * rootScale };
+    if (!std::isfinite(res.theta) || !std::isfinite(res.L) || !std::isfinite(res.sigma))
+        return std::nullopt;
 
     res.L = round(res.L * 100.0) / 100.0;
     res.sigma = round(res.sigma * 10.0) / 10.0;
@@ -60,13 +66,16 @@ static std::optional<StarMoments> CalculateStarMoments(const Star::MomentMatrix&
 
 int CalcKernelSize(double sigma, double L)
 {
-    const double k = 4.0;
+    if (!std::isfinite(sigma) || !std::isfinite(L) || sigma < 0.0 || L < 0.0)
+        throw std::invalid_argument("PSF: kernel parameters must be finite and nonnegative");
 
-    int radius = static_cast<int>(
-        std::ceil(0.5 * L + k * sigma)
-        );
-
-    return 2 * radius + 1;
+    const double radius = std::ceil(0.5 * L + 4.0 * sigma);
+    // PSF allocation and indexing currently use signed int products (size * size).
+    const int maxSize = static_cast<int>(std::sqrt(double(std::numeric_limits<int>::max())));
+    const int maxRadius = (maxSize - 1) / 2;
+    if (!std::isfinite(radius) || radius > maxRadius)
+        throw std::length_error("PSF: kernel size exceeds index range");
+    return 2 * static_cast<int>(radius) + 1;
 }
 
 int calcMotionBlurKernelSize(double L)
@@ -250,38 +259,6 @@ static Star::MomentMatrix InterpolateMoments(const Star::MomentMatrix& m1, const
     };
 }
 
-struct PSF
-{
-    int size = 0;
-    std::vector<double> data;
-
-    double& operator()(int y, int x)
-    {
-        return data[y * size + x];
-    }
-
-    double operator()(int y, int x) const
-    {
-        return data[y * size + x];
-    }
-
-    std::shared_ptr<Bitmap<PixelFormat::Gray16>> GetAsBitmap(const std::string& filename) const
-    {
-        std::vector<uint16_t> bitmapData(size * size);
-        double maxValue = *std::max_element(data.begin(), data.end());
-        for (int i = 0; i < size * size; ++i)
-        {
-            bitmapData[i] = static_cast<uint16_t>(std::round((data[i] / maxValue) * 65535.0));
-        }
-        auto pBitmap = IBitmap::Create(size, size, PixelFormat::Gray16);
-        for (int y = 0; y < size; ++y)
-        {
-            memcpy(pBitmap->GetPlanarScanline(y), &bitmapData[y * size], size * sizeof(uint16_t));
-        }
-
-        return std::static_pointer_cast<Bitmap<PixelFormat::Gray16>>(pBitmap);
-    }
-};
 
 PSF MakePSF(int size, double L, double sigma, double theta)
 {
