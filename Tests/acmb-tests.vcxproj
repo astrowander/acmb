@@ -164,6 +164,7 @@
     <ClCompile Include="TestBitmapSubtractor.cpp" />
     <ClCompile Include="TestChannelEqualizer.cpp" />
     <ClCompile Include="TestConverter.cpp" />
+    <ClCompile Include="TestDeconvTransform.cpp" />
     <ClCompile Include="TestDeaberrateTransform.cpp" />
     <ClCompile Include="TestFastAligner.cpp" />
     <ClCompile Include="TestHistogramBuilder.cpp" />

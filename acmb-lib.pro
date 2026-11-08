@@ -48,6 +48,7 @@ SOURCES += \
     Transforms/BitmapDivisor.cpp \
     Transforms/CropTransform.cpp \
     Transforms/DebayerTransform.cpp \
+    Transforms/DeconvTransform.cpp \
     Transforms/ResizeTransform.cpp \
     Transforms/SaturationTransform.cpp \
     Transforms/basetransform.cpp \
@@ -108,6 +109,7 @@ HEADERS += \
     Transforms/BitmapDivisor.h \
     Transforms/CropTransform.h \
     Transforms/DebayerTransform.h \
+    Transforms/DeconvTransform.h \
     Transforms/ResizeTransform.h \
     Transforms/SaturationTransform.h \
     Transforms/basetransform.h \

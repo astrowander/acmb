@@ -24,6 +24,7 @@ SOURCES += \
     TestBitmapSubtractor.cpp \
     TestChannelEqualizer.cpp \
     TestConverter.cpp \
+    TestDeconvTransform.cpp \
     TestCropTransform.cpp \
     TestCudaStacker.cpp \
     TestDeaberrateTransform.cpp \

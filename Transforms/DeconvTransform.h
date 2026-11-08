@@ -9,10 +9,12 @@ class DeconvTransform : public BaseTransform
 public:
     struct Settings
     {
+        // Detection threshold above the median, in [0, 100].
         double _thresholdPercents = 10;
         int _minStarSize = 5;
         int _maxStarSize = 25;
         int _iterations = 8;
+        // Blend amount: 0 preserves the input, 1 applies the full restoration.
         double _intensity = 1.0;
     };
 
@@ -26,6 +28,8 @@ public:
     static std::shared_ptr<DeconvTransform> Create(PixelFormat, const Settings& settings);
     static IBitmapPtr ApplyTransform(IBitmapPtr pSrcBitmap, const Settings& settings);
 
+    // Linearly interpolate all settings; integer values round to the nearest integer.
+    // t must be in [0, 1].
     static Settings Interpolate(const Settings& a, const Settings& b, double t);
 };
 

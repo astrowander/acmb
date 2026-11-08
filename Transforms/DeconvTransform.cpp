@@ -127,6 +127,9 @@ static void FilterStarsWithInvalidMoments(std::vector<Star>& stars, std::unorder
 
 static void FilterStarsTooFarFromMedian(std::vector<Star>& stars, std::unordered_map<PointD, std::pair<Star, StarMoments>, PointDHasher>& starMomentsMap)
 {
+    if (stars.empty())
+        return;
+
     // find median L and sigma
     std::vector<double> LValues;
     std::vector<double> sigmaValues;
@@ -774,22 +777,6 @@ class DeconvTransformImpl : public DeconvTransform
             }
         }
 
-        const double bg = channelCount == 1 ? bgValues[0] : (bgValues[0] + bgValues[1] + bgValues[2]) / 3.0;
-
-        // stretch the estimate to fit into the channel range
-        const double actualMax = bg + *std::max_element(estimate.begin(), estimate.end());
-        constexpr double desiredMax = 0.9 * std::numeric_limits<ChannelType>::max();
-        const double scale = desiredMax / actualMax;
-
-        if ( actualMax > 0.0 )
-        {
-            for ( double& v : estimate )
-                v *= scale;
-
-            for ( auto& bgValue : bgValues )
-                bgValue *= scale;
-        }
-
         auto res =  ConvertFPImageToBitmap(estimate, width, height, bgValues);
 
         for ( uint32_t i = 0; i < height; ++i )
@@ -801,7 +788,7 @@ class DeconvTransformImpl : public DeconvTransform
                 for ( uint32_t c = 0; c < channelCount; ++c )
                 {
                     if ( estimate[(i * width + j) * channelCount + c] < epsilon )
-                        pDstScanline[j * channelCount + c] = ChannelType(std::clamp(pSrcScanline[j * channelCount + c] * scale + 0.5, 0.0, double(std::numeric_limits<ChannelType>::max())));
+                        pDstScanline[j * channelCount + c] = pSrcScanline[j * channelCount + c];
                 }
             }
         }
@@ -813,19 +800,24 @@ public:
     DeconvTransformImpl(std::shared_ptr<Bitmap<pixelFormat>> pSrcBitmap, const Settings& settings)
         : DeconvTransform(pSrcBitmap, settings)
     {
+        ValidateSettings();
     }
 
     virtual void Run() override
     {
+        ValidateSettings();
+        if (!_pSrcBitmap)
+            throw std::invalid_argument("DeconvTransform: source bitmap is null");
+        _pDstBitmap = _pSrcBitmap->Clone();
+        if (_settings._iterations == 0 || _settings._intensity == 0.0)
+            return;
         const auto width = _pSrcBitmap->GetWidth();
         const auto height = _pSrcBitmap->GetHeight();
 
         auto pSrcBitmap = std::static_pointer_cast<Bitmap<pixelFormat>>(_pSrcBitmap);
-        auto pDstBitmap = pSrcBitmap->Clone();
 
         constexpr PixelFormat grayFormat = ConstructPixelFormat(PixelFormatTraits<pixelFormat>::bitsPerChannel, 1);
         auto pGraySrcBitmap = std::static_pointer_cast<Bitmap<grayFormat>>(Converter::Convert(pSrcBitmap, grayFormat));
-        auto pGrayDstBitmap = std::static_pointer_cast<Bitmap<grayFormat>>(Converter::Convert(pDstBitmap, grayFormat));
 
         std::vector<Star> stars = FindStars(pGraySrcBitmap, _settings._thresholdPercents, _settings._minStarSize, _settings._maxStarSize);
         FilterClippedStars(stars, width, height);
@@ -841,30 +833,66 @@ public:
 
         PSFCache psfCache(width, height);
 
-        if ( stars.size() < 3 )
+        std::vector<Triangle> triangles;
+        std::vector<PointD> hullPoints;
+        bool triangulated = false;
+        if (stars.size() >= 3)
         {
-            // Not enough stars to triangulate, use the first star's moments for the whole image
-            const auto& moments = starMomentsMap[stars[0].center.Rounded(epsilon)].second;
-            psfCache.GenerateFromOneStar(stars[0], moments, width, height);
+            try
+            {
+                TriangulateStars(stars, triangles, hullPoints);
+                triangulated = !triangles.empty();
+            }
+            catch (const std::runtime_error& error)
+            {
+                if (std::string(error.what()) != "not triangulation")
+                    throw;
+            }
+        }
+        if (triangulated)
+        {
+            std::vector<int> triangleIndices;
+            RasterizeTriangles(triangles, width, height, triangleIndices);
+            psfCache.Generate(triangles, hullPoints, triangleIndices, starMomentsMap, width, height);
         }
         else
         {
-            std::vector<Triangle> triangles;
-            std::vector<PointD> hullPoints;
-            TriangulateStars(stars, triangles, hullPoints);
-
-            std::vector<int> triangleIndices;
-            RasterizeTriangles(triangles, width, height, triangleIndices);
-
-            psfCache.Generate(triangles, hullPoints, triangleIndices, starMomentsMap, width, height);
-
+            // Sparse or collinear stars: use a global PSF from their mean covariance.
+            Star::MomentMatrix mean;
+            for (const auto& star : stars)
+            {
+                mean.xx += star.m.xx / stars.size();
+                mean.yy += star.m.yy / stars.size();
+                mean.xy += star.m.xy / stars.size();
+            }
+            const auto moments = CalculateStarMoments(mean);
+            if (!moments)
+                return;
+            psfCache.GenerateFromOneStar(stars.front(), *moments, width, height);
         }
 
-        _pDstBitmap = LucyRichardson(pSrcBitmap, psfCache, _settings._iterations);
+        auto restored = LucyRichardson(pSrcBitmap, psfCache, _settings._iterations);
+        for (uint32_t y = 0; y < height; ++y)
+        {
+            auto src = pSrcBitmap->GetScanline(y);
+            auto dst = restored->GetScanline(y);
+            for (size_t i = 0; i < size_t(width) * channelCount; ++i)
+                dst[i] = static_cast<ChannelType>(std::clamp(
+                    double(src[i]) + _settings._intensity * (double(dst[i]) - src[i]) + 0.5,
+                    0.0, double(std::numeric_limits<ChannelType>::max())));
+        }
+        _pDstBitmap = restored;
     }
 
     virtual void ValidateSettings() override
     {
+        if (!std::isfinite(_settings._thresholdPercents) || _settings._thresholdPercents < 0.0 || _settings._thresholdPercents > 100.0
+            || _settings._minStarSize <= 0 || _settings._maxStarSize < _settings._minStarSize
+            || _settings._iterations < 0 || !std::isfinite(_settings._intensity)
+            || _settings._intensity < 0.0 || _settings._intensity > 1.0)
+            throw std::invalid_argument("DeconvTransform: invalid settings");
+        if (_pSrcBitmap && _pSrcBitmap->GetPixelFormat() != pixelFormat)
+            throw std::invalid_argument("DeconvTransform: incompatible source pixel format");
     }
 };
 
@@ -877,6 +905,8 @@ DeconvTransform::DeconvTransform(IBitmapPtr pSrcBitmap, const Settings& settings
 
 std::shared_ptr<DeconvTransform> DeconvTransform::Create(IBitmapPtr pSrcBitmap, const Settings& settings)
 {
+    if (!pSrcBitmap)
+        throw std::invalid_argument("DeconvTransform: source bitmap is null");
     switch ( pSrcBitmap->GetPixelFormat() )
     {
         case PixelFormat::RGB24:
@@ -919,7 +949,13 @@ IBitmapPtr DeconvTransform::ApplyTransform(IBitmapPtr pSrcBitmap, const Settings
 
 DeconvTransform::Settings DeconvTransform::Interpolate(const Settings& a, const Settings& b, double t)
 {
+    if (!std::isfinite(t) || t < 0.0 || t > 1.0)
+        throw std::invalid_argument("DeconvTransform: interpolation parameter must be in [0, 1]");
     Settings result;
+    result._thresholdPercents = std::lerp(a._thresholdPercents, b._thresholdPercents, t);
+    result._minStarSize = static_cast<int>(std::round(std::lerp(double(a._minStarSize), double(b._minStarSize), t)));
+    result._maxStarSize = static_cast<int>(std::round(std::lerp(double(a._maxStarSize), double(b._maxStarSize), t)));
+    result._iterations = static_cast<int>(std::round(std::lerp(double(a._iterations), double(b._iterations), t)));
     result._intensity = a._intensity + (b._intensity - a._intensity) * t;
     return result;
 }

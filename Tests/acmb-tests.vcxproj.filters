@@ -30,6 +30,9 @@
     <ClCompile Include="TestConverter.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="TestDeconvTransform.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="TestFastAligner.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
