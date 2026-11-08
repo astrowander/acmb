@@ -78,7 +78,7 @@ void DeconvWindow::DrawPipelineElementControls()
             value = displayed;
     };
     dragDouble("Intensity", _settings._intensity, 0.01f, 0, 1, "Blend with the original image; use 1 for full shape correction");
-    dragDouble("Target star sigma (px)", _settings._targetSigma, 0.05f, 0.1f, 20, "Circular output star width in original pixels; FWHM is 2.355 times sigma");
+    dragDouble("Target star sigma (px)", _settings._targetSigma, 0.05f, 0.1f, 20, "Desired circular star width in original pixels (FWHM = 2.355 x sigma). Automatically limited by the measured minor width to keep the correction valid; no final smoothing is applied");
     UI::DragInt("Iterations", &_settings._iterations, 1, 0, 100, "Restoration iterations; zero preserves the input", this);
     dragDouble("Star threshold (%)", _settings._thresholdPercents, 0.1f, 0, 100, "Detection threshold above the image median");
     UI::DragInt("Minimum star size", &_settings._minStarSize, 1, 1, _settings._maxStarSize, "Minimum detected star width and height in original pixels", this);

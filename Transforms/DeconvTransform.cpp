@@ -503,6 +503,22 @@ PSF MakePSF(int size, double L, double sigma, double theta)
     return psf;
 }
 
+StarMoments CalculateCorrectionMoments(const StarMoments& observed, double targetSigma)
+{
+    if (!std::isfinite(targetSigma) || targetSigma < 0 || !std::isfinite(observed.sigma)
+        || observed.sigma <= 0 || !std::isfinite(observed.L) || observed.L < 0 || !std::isfinite(observed.theta))
+        throw std::invalid_argument("PSF correction: invalid moments or target width");
+    const double minorVariance = observed.sigma * observed.sigma;
+    // A singular rotated Gaussian generally cannot be represented by nonnegative
+    // weights on the pixel lattice. Limit the target instead of creating an
+    // invalid covariance or introducing an extra smoothing operation.
+    const double floor = std::min(0.25, minorVariance);
+    const double removed = std::min(targetSigma * targetSigma, std::max(0.0, minorVariance - floor));
+    auto correction = observed;
+    correction.sigma = std::sqrt(std::max(floor, minorVariance - removed));
+    return correction;
+}
+
 int CalcEllipticalKernelSize(const StarMoments& moments)
 {
     return CalcKernelSize(std::hypot(moments.sigma, moments.L / std::sqrt(12.0)), 0);
@@ -666,9 +682,10 @@ public:
         std::fill(_psfIndices.begin(), _psfIndices.end(), -1);
     }
 
-    void GenerateFromOneStar(const StarMoments& moments, int width, int height)
+    void GenerateFromOneStar(const StarMoments& observed, int width, int height, double targetSigma)
     {
         Clear();
+        const auto moments = CalculateCorrectionMoments(observed, targetSigma);
         const int size = CalcEllipticalKernelSize(moments);
         CheckMemory(MemoryUsageBytes() + sizeof(PSF) + size_t(size) * size * sizeof(double));
         _psfCache.push_back(MakeEllipticalPSF(size, moments));
@@ -677,7 +694,7 @@ public:
         CheckMemory(MemoryUsageBytes());
     }
 
-    void Generate(const std::vector<Triangle>& triangles, const std::vector<PointD>& hullPoints, const std::vector<int>& triangleIndices, const PositionToStarAndMomentsMap& starMomentsMap, int width, int height, double step)
+    void Generate(const std::vector<Triangle>& triangles, const std::vector<PointD>& hullPoints, const std::vector<int>& triangleIndices, const PositionToStarAndMomentsMap& starMomentsMap, int width, int height, double step, double targetSigma)
     {
         Clear();
         struct Representative { StarMoments moments; int size; };
@@ -732,8 +749,9 @@ public:
                 if ( !momentsOpt.has_value() )
                     continue;
 
-                const StarMoments& moments = momentsOpt.value();
-                const auto cacheKey = CalculatePSFCacheKey(m, step);
+                const auto moments = CalculateCorrectionMoments(*momentsOpt, targetSigma);
+                const double removed = momentsOpt->sigma * momentsOpt->sigma - moments.sigma * moments.sigma;
+                const auto cacheKey = CalculatePSFCacheKey({m.xx - removed, m.yy - removed, m.xy}, step);
                 auto psfIt = cacheKey ? indices.find(*cacheKey) : indices.end();
                 int psfIdx = -1;
 
@@ -781,7 +799,7 @@ struct PreparedPSFEntry
 {
     uint32_t width, height;
     PixelFormat format;
-    double threshold, step;
+    double threshold, step, targetSigma;
     int minStarSize, maxStarSize;
     std::vector<char> pixels;
     std::shared_ptr<const PSFCache> field;
@@ -808,7 +826,7 @@ bool MatchesPrepared(const PreparedPSFEntry& entry, IBitmapPtr source, const Dec
 {
     return entry.width == source->GetWidth() && entry.height == source->GetHeight()
         && entry.format == source->GetPixelFormat() && entry.threshold == settings._thresholdPercents
-        && entry.step == settings._psfCovarianceStep && entry.minStarSize == settings._minStarSize
+        && entry.step == settings._psfCovarianceStep && entry.targetSigma == settings._targetSigma && entry.minStarSize == settings._minStarSize
         && entry.maxStarSize == settings._maxStarSize && entry.pixels.size() == source->GetByteSize()
         && std::memcmp(entry.pixels.data(), source->GetPlanarScanline(0), entry.pixels.size()) == 0;
 }
@@ -851,7 +869,7 @@ void StorePreparedPSFs(IBitmapPtr source, const DeconvTransform::Settings& setti
     }
     const char* pixels = source->GetPlanarScanline(0);
     pool.entries.push_front({source->GetWidth(), source->GetHeight(), source->GetPixelFormat(),
-        settings._thresholdPercents, settings._psfCovarianceStep, settings._minStarSize, settings._maxStarSize,
+        settings._thresholdPercents, settings._psfCovarianceStep, settings._targetSigma, settings._minStarSize, settings._maxStarSize,
         std::vector<char>(pixels, pixels + source->GetByteSize()), std::move(field), bytes});
     pool.stats.bytes += bytes;
 }
@@ -937,7 +955,7 @@ class DeconvTransformImpl : public DeconvTransform
         detail::ApplyPSFTranspose<channelCount>(input, output, width, height, cache);
     }
 
-    static std::shared_ptr<Bitmap<pixelFormat>> LucyRichardson(std::shared_ptr<Bitmap<pixelFormat>> pObserved, const PSFCache& cache, int iterations, const std::array<double, 3>& background, double targetSigma)
+    static std::shared_ptr<Bitmap<pixelFormat>> LucyRichardson(std::shared_ptr<Bitmap<pixelFormat>> pObserved, const PSFCache& cache, int iterations, const std::array<double, 3>& background)
     {
         const int width = int(pObserved->GetWidth());
         const int height = int(pObserved->GetHeight());
@@ -996,15 +1014,7 @@ class DeconvTransformImpl : public DeconvTransform
             }
         }
 
-        // Reconstruct a finite circular star profile before quantization or clipping.
-        const auto target = MakePSF(CalcKernelSize(targetSigma, 0), 0, targetSigma, 0);
-        std::vector<double> weights(target.size, 0.0);
-        for (int y = 0; y < target.size; ++y)
-            for (int x = 0; x < target.size; ++x)
-                weights[x] += target(y, x);
-        // Reuse solver buffers instead of allocating two more full-size images.
-        detail::ReconvolveCircular<channelCount>(estimate, predicted, width, height, weights, correction);
-        return ConvertFPImageToBitmap(predicted, width, height, bgValues);
+        return ConvertFPImageToBitmap(estimate, width, height, bgValues);
     }
 
 public:
@@ -1068,7 +1078,7 @@ public:
             {
                 std::vector<int> triangleIndices;
                 RasterizeTriangles(triangles, width, height, triangleIndices);
-                prepared->Generate(triangles, hullPoints, triangleIndices, starMomentsMap, width, height, _settings._psfCovarianceStep);
+                prepared->Generate(triangles, hullPoints, triangleIndices, starMomentsMap, width, height, _settings._psfCovarianceStep, _settings._targetSigma);
             }
             else
             {
@@ -1083,13 +1093,13 @@ public:
                 const auto moments = CalculateStarMoments(mean);
                 if (!moments)
                     return;
-                prepared->GenerateFromOneStar(*moments, width, height);
+                prepared->GenerateFromOneStar(*moments, width, height, _settings._targetSigma);
             }
 
             psfCache = prepared;
             StorePreparedPSFs(pSrcBitmap, _settings, psfCache, memoryLimit);
         }
-        auto restored = LucyRichardson(pSrcBitmap, *psfCache, _settings._iterations, _settings._background, _settings._targetSigma);
+        auto restored = LucyRichardson(pSrcBitmap, *psfCache, _settings._iterations, _settings._background);
         for (uint32_t y = 0; y < height; ++y)
         {
             auto src = pSrcBitmap->GetScanline(y);

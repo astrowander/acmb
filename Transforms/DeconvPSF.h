@@ -102,5 +102,8 @@ PSF MakePSF(int size, double L, double sigma, double theta);
 // L retains the decomposition encoding: major variance = sigma^2 + L^2/12.
 int CalcEllipticalKernelSize(const StarMoments& moments);
 PSF MakeEllipticalPSF(int size, const StarMoments& moments);
+// Remove the achievable circular target variance, retaining a sampled correction
+// sigma of at least 0.5 px (or the measured minor sigma if already narrower).
+StarMoments CalculateCorrectionMoments(const StarMoments& observed, double targetSigma);
 
 ACMB_NAMESPACE_END

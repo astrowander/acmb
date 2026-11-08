@@ -343,7 +343,7 @@ for (uint32_t y = 22; y <= 42; ++y)
     for (uint32_t x = 52; x <= 72; ++x)
     {
         double r2 = std::pow(double(x) - 62, 2) + std::pow(double(y) - 32, 2);
-        // The restored scene is reconvolved with target variance 1.
+        // The correction removes variance 1, leaving the circular target variance 1.
         double truth = 1000 + 120 * 16.0 / 17.0 * std::exp(-r2 / 34.0);
         observedError += std::pow(double(image->GetChannel(x, y, 0)) - truth, 2);
         restoredError += std::pow(double(result->GetChannel(x, y, 0)) - truth, 2);
@@ -631,49 +631,29 @@ if (moments)
 }
 END_TEST
 
-BEGIN_TEST(CircularReconvolutionPreservesFluxAtBoundaries)
-const auto psf = MakePSF(CalcKernelSize(1, 0), 0, 1, 0);
-std::vector<double> weights(psf.size, 0.0);
-for (int y = 0; y < psf.size; ++y)
-    for (int x = 0; x < psf.size; ++x)
-        weights[x] += psf(y, x);
-for (int width : {1, 2, 13})
+BEGIN_TEST(CorrectionCovarianceSubtractsCircularTarget)
+for (double angle : {0.0, 0.4, 1.2})
 {
-    const int height = 3;
-    std::vector<double> input(size_t(width) * height * 3, 0), output;
-    input[0] = 1234; input[1] = 567; input[2] = 89;
-    detail::ReconvolveCircular<3>(input, output, width, height, weights);
-    for (int c = 0; c < 3; ++c)
+    const auto observed = CalculateStarMoments(ReferenceCovariance(1.5, 9, angle));
+    EXPECT_TRUE(observed.has_value());
+    if (!observed) continue;
+    for (double target : {0.3, 1.0, 1.5, 2.0})
     {
-        double sum = 0;
-        for (size_t i = c; i < output.size(); i += 3) sum += output[i];
-        EXPECT_NEAR(input[c], sum, 1e-9);
+        const auto correction = CalculateCorrectionMoments(*observed, target);
+        const double removed = std::min(target*target, 2.0); // 2.25 - correction floor 0.25.
+        auto expected = ReferenceCovariance(1.5, 9, angle);
+        expected.xx -= removed; expected.yy -= removed;
+        const auto kernel = MakeEllipticalPSF(CalcEllipticalKernelSize(correction), correction);
+        EXPECT_TRUE(CheckPSFCovariance(kernel, expected, 1e-8));
+        EXPECT_TRUE(correction.sigma >= 0.5);
     }
-    std::fill(input.begin(), input.end(), 42.0);
-    detail::ReconvolveCircular<3>(input, output, width, height, weights);
-    for (double value : output) { EXPECT_NEAR(42.0, value, 1e-10); }
 }
+const auto narrow = CalculateCorrectionMoments({0.4, 0, 0.3}, 2.0);
+EXPECT_EQ(0.3, narrow.sigma);
+EXPECT_TRUE(ThrowsInvalidArgument([] { CalculateCorrectionMoments({0,0,1}, -1); }));
 END_TEST
 
-BEGIN_TEST(CircularTargetHasRequestedCovariance)
-for (double sigma : {0.3, 1.0, 2.0})
-{
-    const auto psf = MakePSF(CalcKernelSize(sigma, 0), 0, sigma, 0);
-    std::vector<double> weights(psf.size, 0);
-    for (int y = 0; y < psf.size; ++y)
-        for (int x = 0; x < psf.size; ++x) weights[x] += psf(y,x);
-    constexpr int size = 41;
-    std::vector<double> impulse(size*size, 0), output;
-    impulse[(size/2)*size+size/2] = 1;
-    detail::ReconvolveCircular<1>(impulse, output, size, size, weights);
-    PSF measured;
-    measured.size = size;
-    measured.data = output;
-    EXPECT_TRUE(CheckPSFCovariance(measured, {sigma*sigma, sigma*sigma, 0}, 1e-8));
-}
-END_TEST
-
-BEGIN_TEST(TargetWidthReusesMeasuredPSFs)
+BEGIN_TEST(TargetWidthInvalidatesCorrectionPSFs)
 ClearDeconvPSFReuseCache();
 auto image = MakeDeconvImage(1);
 DeconvTransform::Settings settings;
@@ -683,8 +663,10 @@ const auto before = GetDeconvPSFReuseCacheStats();
 settings._targetSigma = 2;
 const auto wide = DeconvTransform::ApplyTransform(image, settings);
 const auto after = GetDeconvPSFReuseCacheStats();
-EXPECT_EQ(before.builds, after.builds);
-EXPECT_EQ(before.hits + 1, after.hits);
+EXPECT_EQ(before.builds + 1, after.builds);
+EXPECT_EQ(before.hits, after.hits);
+DeconvTransform::ApplyTransform(image, settings);
+EXPECT_EQ(after.hits + 1, GetDeconvPSFReuseCacheStats().hits);
 EXPECT_TRUE(!BitmapsAreEqual(narrow, wide));
 EXPECT_TRUE(wide->GetChannel(20,32,0) < narrow->GetChannel(20,32,0));
 ClearDeconvPSFReuseCache();
@@ -740,6 +722,58 @@ for (double angle : {0.0, 0.45, 1.1, 1.5707963267948966})
         EXPECT_NEAR(cx, mx, 0.08);
         EXPECT_NEAR(cy, my, 0.08);
     }
+END_TEST
+
+BEGIN_TEST(CrowdedCoreRetainsCloseStarSeparation)
+ClearDeconvPSFReuseCache();
+auto image = IBitmap::Create(128, 128, PixelFormat::Gray16);
+const std::vector<PointD> stars{{20,20}, {64,20}, {108,20}, {20,108}, {64,108}, {108,108},
+    {46,50}, {50,50}, {78,50}, {82,50}, {62,78}, {66,78}};
+for (uint32_t y = 0; y < 128; ++y)
+    for (uint32_t x = 0; x < 128; ++x)
+    {
+        double value = 1000;
+        for (const auto& star : stars)
+        {
+            const double dx = x-star.x, dy = y-star.y;
+            value += 6000*std::exp(-0.5*(dx*dx/1.96 + dy*dy/9));
+        }
+        image->SetChannel(x,y,0,uint32_t(value+0.5));
+    }
+DeconvTransform::Settings settings;
+settings._background[0] = 1000;
+// Exercise the interactive default, not only a nearly converged solver.
+int caseIndex = 0;
+for (double target : {0.5, 1.0, 2.0, 1.0})
+{
+    settings._targetSigma = target;
+    // Also check flux after further convergence at the default target width.
+    settings._iterations = caseIndex++ == 3 ? 64 : 8;
+    const auto restored = DeconvTransform::ApplyTransform(image, settings);
+    for (const auto& center : std::vector<PointD>{{48,50}, {80,50}, {64,78}})
+    {
+        const int x = int(center.x), y = int(center.y);
+        const auto ratio = [&](IBitmapPtr bitmap)
+        {
+            const double peaks = (double(bitmap->GetChannel(x-2,y,0)) + bitmap->GetChannel(x+2,y,0))/2 - 1000;
+            return (double(bitmap->GetChannel(x,y,0))-1000)/peaks;
+        };
+        std::cout << "Target " << target << " pair valley/peak: " << ratio(image) << " -> " << ratio(restored) << std::endl;
+        EXPECT_TRUE(ratio(restored) < ratio(image));
+        double before = 0, after = 0;
+        for (int yy = y-10; yy <= y+10; ++yy)
+            for (int xx = x-9; xx <= x+9; ++xx)
+            {
+                before += double(image->GetChannel(xx,yy,0))-1000;
+                after += double(restored->GetChannel(xx,yy,0))-1000;
+            }
+        // Known-background RL does not enforce source flux at each finite
+        // iteration; the flux error must shrink as the fit converges.
+        const double fluxTolerance = settings._iterations == 8 ? 0.1 : 0.02;
+        EXPECT_NEAR(1.0, after/before, fluxTolerance);
+    }
+}
+ClearDeconvPSFReuseCache();
 END_TEST
 
 BEGIN_TEST(FixedPSFMemoryCapRejectsBeforeAllocation)
