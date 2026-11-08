@@ -261,13 +261,163 @@ static Star::MomentMatrix InterpolateMoments(const Star::MomentMatrix& m1, const
 }
 
 
+// Project the sampled model onto the requested discrete second moments by an
+// exponential tilt. This minimizes relative entropy to the sampled PSF while
+// keeping every weight nonnegative. Inversion symmetry fixes the centroid at zero.
+static void MatchDiscreteCovariance(PSF& psf, const Star::MomentMatrix& target)
+{
+    using Vector = std::array<double, 3>;
+    using Matrix = std::array<Vector, 3>;
+    const double radius = psf.size / 2;
+    if (target.xx > radius * radius || target.yy > radius * radius)
+        throw std::domain_error("PSF: covariance exceeds kernel support");
+
+    const Vector scales{std::max(1.0, target.xx), std::max(1.0, target.yy),
+                        std::sqrt(std::max(1.0, target.xx)) * std::sqrt(std::max(1.0, target.yy))};
+    const Vector desired{target.xx / scales[0], target.yy / scales[1], target.xy / scales[2]};
+    std::vector<Vector> features(psf.data.size());
+    std::vector<double> logBase(psf.data.size());
+    for (int y = 0; y < psf.size; ++y)
+        for (int x = 0; x < psf.size; ++x)
+        {
+            const size_t i = size_t(y) * psf.size + x;
+            const double dx = x - radius, dy = y - radius;
+            features[i] = {dx * dx / scales[0], dy * dy / scales[1], dx * dy / scales[2]};
+            // A tiny positive seed makes underflowed samples available to the fit.
+            // Pairing mirrored samples enforces inversion symmetry even after rounding.
+            const double weight = 0.5 * psf.data[i] + 0.5 * psf.data[psf.data.size() - 1 - i];
+            logBase[i] = std::log(std::max(weight, 1e-12 / psf.data.size()));
+        }
+    const auto dot = [](const Vector& a, const Vector& b)
+    {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    };
+    struct Evaluation
+    {
+        double objective;
+        Vector mean{};
+        Matrix hessian{};
+    };
+    const auto evaluate = [&](const Vector& coefficients, std::vector<double>& weights)
+    {
+        double peak = -std::numeric_limits<double>::infinity();
+        for (size_t i = 0; i < weights.size(); ++i)
+        {
+            weights[i] = logBase[i] + dot(coefficients, features[i]);
+            peak = std::max(peak, weights[i]);
+        }
+        double sum = 0.0;
+        for (double& weight : weights)
+        {
+            weight = std::exp(weight - peak);
+            sum += weight;
+        }
+        Evaluation result{peak + std::log(sum) - dot(coefficients, desired)};
+        for (size_t i = 0; i < weights.size(); ++i)
+        {
+            weights[i] /= sum;
+            for (size_t j = 0; j < 3; ++j)
+                result.mean[j] += weights[i] * features[i][j];
+        }
+        for (size_t i = 0; i < weights.size(); ++i)
+            for (size_t j = 0; j < 3; ++j)
+                for (size_t k = 0; k < 3; ++k)
+                    result.hessian[j][k] += weights[i] * (features[i][j] - result.mean[j])
+                                                                  * (features[i][k] - result.mean[k]);
+        return result;
+    };
+
+    Vector coefficients{};
+    std::vector<double> weights(psf.data.size()), candidateWeights(psf.data.size());
+    auto current = evaluate(coefficients, weights);
+    for (int iteration = 0; iteration < 160; ++iteration)
+    {
+        Vector gradient{};
+        double error = 0.0;
+        for (size_t j = 0; j < 3; ++j)
+        {
+            gradient[j] = current.mean[j] - desired[j];
+            error = std::max(error, std::abs(gradient[j]));
+        }
+        if (error <= 1e-10)
+        {
+            psf.data = std::move(weights);
+            return;
+        }
+
+        // Damped Newton solve, with pivoting for almost singular narrow kernels.
+        Matrix hessian = current.hessian;
+        Vector direction = gradient;
+        for (size_t j = 0; j < 3; ++j)
+            hessian[j][j] += 1e-12;
+        for (size_t j = 0; j < 3; ++j)
+        {
+            size_t pivot = j;
+            for (size_t k = j + 1; k < 3; ++k)
+                if (std::abs(hessian[k][j]) > std::abs(hessian[pivot][j]))
+                    pivot = k;
+            std::swap(hessian[j], hessian[pivot]);
+            std::swap(direction[j], direction[pivot]);
+            const double diagonal = hessian[j][j];
+            for (size_t k = j; k < 3; ++k)
+                hessian[j][k] /= diagonal;
+            direction[j] /= diagonal;
+            for (size_t row = 0; row < 3; ++row)
+            {
+                if (row == j)
+                    continue;
+                const double factor = hessian[row][j];
+                for (size_t k = j; k < 3; ++k)
+                    hessian[row][k] -= factor * hessian[j][k];
+                direction[row] -= factor * direction[j];
+            }
+        }
+        double maxChange = 0.0;
+        for (const auto& feature : features)
+            maxChange = std::max(maxChange, std::abs(dot(direction, feature)));
+        if (!std::isfinite(maxChange))
+            break;
+        if (maxChange > 20.0)
+            for (double& value : direction)
+                value *= 20.0 / maxChange;
+        bool accepted = false;
+        double step = 1.0;
+        for (int trial = 0; trial < 40; ++trial, step *= 0.5)
+        {
+            Vector candidate;
+            for (size_t j = 0; j < 3; ++j)
+                candidate[j] = coefficients[j] - step * direction[j];
+            const auto next = evaluate(candidate, candidateWeights);
+            if (std::isfinite(next.objective)
+                && next.objective <= current.objective - 1e-4 * step * dot(gradient, direction) + 1e-14)
+            {
+                coefficients = candidate;
+                current = next;
+                weights.swap(candidateWeights);
+                accepted = true;
+                break;
+            }
+        }
+        if (!accepted)
+            break;
+    }
+    // Some thin rotated covariances cannot be represented on the supplied lattice.
+    // Never silently return a kernel with the wrong moments or negative weights.
+    throw std::domain_error("PSF: unable to match covariance on kernel support");
+}
+
 PSF MakePSF(int size, double L, double sigma, double theta)
 {
     constexpr double PI = 3.14159265358979323846;
     constexpr double SQRT2 = 1.4142135623730950488;
 
-    sigma = std::max(sigma, 1e-6);
-    L = std::max(L, 0.0);
+    if (!std::isfinite(theta) || !std::isfinite(sigma) || sigma <= 0.0)
+        throw std::invalid_argument("PSF: sigma must be positive and theta finite");
+    CalcKernelSize(sigma, L); // Validate parameters and the supported index range.
+    if (size <= 0 || size % 2 == 0)
+        throw std::invalid_argument("PSF: kernel size must be positive and odd");
+    if (size > std::sqrt(double(std::numeric_limits<int>::max())))
+        throw std::length_error("PSF: kernel size exceeds index range");
 
     PSF psf;
     psf.size = size;
@@ -339,6 +489,11 @@ PSF MakePSF(int size, double L, double sigma, double theta)
             v /= sum;
     }
 
+    const double variance = sigma * sigma;
+    const double motionVariance = (L / std::sqrt(12.0)) * (L / std::sqrt(12.0));
+    MatchDiscreteCovariance(psf, {variance + motionVariance * ct * ct,
+                                 variance + motionVariance * st * st,
+                                 motionVariance * ct * st});
     return psf;
 }
 

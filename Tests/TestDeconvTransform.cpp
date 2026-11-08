@@ -413,6 +413,33 @@ for (double invalid : {std::numeric_limits<double>::quiet_NaN(), std::numeric_li
 }
 END_TEST
 
+BEGIN_TEST(DiscreteKernelCovarianceAccuracy)
+for (double sigma : {0.04, 0.3, 0.45, 0.7, 1.04, 2.0})
+    EXPECT_TRUE(CheckCovarianceRoundTrip(ReferenceCovariance(sigma, 0, 0), 1e-8));
+for (double sigma : {0.3, 0.7, 1.04, 2.0})
+    for (double length : {2.3, 6.0137})
+        for (double angle : {0.0, 0.449, -0.449, 0.7853981633974483, 1.5707963267948966})
+            EXPECT_TRUE(CheckCovarianceRoundTrip(ReferenceCovariance(sigma, length, angle), 1e-8));
+END_TEST
+
+BEGIN_TEST(DiscreteKernelRejectsUnsupportedInput)
+for (int size : {0, -1, 2})
+    EXPECT_TRUE(ThrowsInvalidArgument([&]() { MakePSF(size, 0, 1, 0); }));
+EXPECT_TRUE(ThrowsInvalidArgument([]() { MakePSF(3, 0, 0, 0); }));
+EXPECT_TRUE(ThrowsInvalidArgument([]() { MakePSF(3, -1, 1, 0); }));
+EXPECT_TRUE(ThrowsInvalidArgument([]() { MakePSF(3, 0, 1, std::numeric_limits<double>::quiet_NaN()); }));
+bool rejected = false;
+try { MakePSF(1, 0, 0.3, 0); }
+catch (const std::domain_error&) { rejected = true; }
+EXPECT_TRUE(rejected);
+// On a 3x3 lattice, |xy| <= min(xx, yy). This thin rotated model violates that
+// inequality despite fitting inside the bounding square, so the fit must reject it.
+rejected = false;
+try { MakePSF(3, 1, 0.01, std::atan(0.5)); }
+catch (const std::domain_error&) { rejected = true; }
+EXPECT_TRUE(rejected);
+END_TEST
+
 END_SUITE
 ACMB_TESTS_NAMESPACE_END
 

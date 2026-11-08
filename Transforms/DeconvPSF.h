@@ -78,6 +78,8 @@ struct PSF
 std::optional<StarMoments> CalculateStarMoments(const Star::MomentMatrix& m);
 // Throws invalid_argument for invalid parameters and length_error for oversized kernels.
 int CalcKernelSize(double sigma, double L);
+// Fits nonnegative discrete weights to unit mass, zero centroid and model covariance.
+// Throws domain_error if the supplied support cannot be matched by the fit.
 PSF MakePSF(int size, double L, double sigma, double theta);
 
 ACMB_NAMESPACE_END
