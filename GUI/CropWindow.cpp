@@ -127,7 +127,15 @@ Expected<PipelineFrame, std::string> CropWindow::GeneratePreviewFrame(bool forNe
         const auto cropped = TransformFrameGeometry(*pInputBitmapOrErr,
             [&](IBitmapPtr bitmap) { return CropTransform::Crop(bitmap, cropArea); });
         if (fullSize) return cropped;
-        const Size finalSize = ResizeTransform::GetSizeWithPreservedRatio(Size{ cropArea.width, cropArea.height }, inputPreviewSize);
+        const auto region = MainWindow::GetInstance().GetImageRegionAvail();
+        const Size cropSize{cropArea.width, cropArea.height};
+        const Size available{
+            std::min(cropSize.width, std::max(1, int(region.width))),
+            std::min(cropSize.height, std::max(1, int(region.height)))};
+        auto finalSize = ResizeTransform::GetSizeWithPreservedRatio(cropSize, available);
+        finalSize.width = std::max(1, finalSize.width);
+        finalSize.height = std::max(1, finalSize.height);
+        if (finalSize == cropSize) return cropped;
         return TransformFrameGeometry(cropped,
             [&](IBitmapPtr bitmap) { return ResizeTransform::Resize(bitmap, finalSize); });
     }
