@@ -186,6 +186,7 @@
     <ClInclude Include="SkyGroundSelection.h" />
     <ClInclude Include="SkyGroundMask.h" />
     <ClInclude Include="PipelineFrame.h" />
+    <ClInclude Include="PreviewFrameCache.h" />
     <ClInclude Include="RegionalProcessing.h" />
     <ClInclude Include="RegionalStacker.h" />
     <ClInclude Include="RegionalSettingsUi.h" />

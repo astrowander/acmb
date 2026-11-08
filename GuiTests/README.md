@@ -82,6 +82,14 @@ frame widgets, or pipeline cards fit inside every panel.
 
 ## Pipeline editing
 
+The cache cases in `PipelineEditing` test the shared `PreviewFrameCache` used by pipeline
+elements: request isolation, forward-invalidation generations, rejection of late
+results, least-recently-used eviction, and oversized-frame rejection. The cache
+has a shared 512 MiB pixel budget (including masks); active processing buffers
+and display textures are additional. Cache hits clone image pixels before tools
+can modify them. These headless tests exercise cache policy, not RAW decode speed
+or complete application preview interactions.
+
 `PipelineEditing` exercises the shared production algorithms in
 `GUI/PipelineEditing.h`. `MainWindow` uses these algorithms for tool insertion
 and replacement, Delete, Clear, arrow-key selection, and selection visibility.

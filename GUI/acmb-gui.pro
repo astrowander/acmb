@@ -69,6 +69,7 @@ HEADERS += \
     SkyGroundSelection.h \
     SkyGroundMask.h \
     PipelineFrame.h \
+    PreviewFrameCache.h \
     RegionalProcessing.h \
     RegionalStacker.h \
     RegionalSettingsUi.h \

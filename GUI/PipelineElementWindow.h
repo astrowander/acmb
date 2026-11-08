@@ -5,6 +5,7 @@
 #include "Texture.h"
 #include "AsyncWorker.h"
 #include "PipelineFrame.h"
+#include "PreviewFrameCache.h"
 
 #include "./../Core/bitmap.h"
 #include "./../Core/imageparams.h"
@@ -79,6 +80,7 @@ protected:
     std::shared_ptr<PreviewState> _previewState = std::make_shared<PreviewState>();
     std::shared_ptr<const PreviewData> _uploadedPreview;
 
+    std::atomic<std::shared_ptr<PreviewCacheGeneration>> _cacheGeneration{std::make_shared<PreviewCacheGeneration>()};
     std::list<AsyncWorker> _previewWorkers;
 
     std::shared_ptr<PipelineElementWindow> _output;
@@ -105,6 +107,8 @@ public:
         std::function<bool()> isCanceled);
 
     Expected<PipelineFrame, std::string> RunFrameAndReportProgress( size_t i );
+    Expected<PipelineFrame, std::string> GetCachedPreviewFrame(bool forNextElement, bool fullSize,
+        std::function<bool()> isCanceled);
 
     Expected<PipelineFrame, std::string> GetInputPreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled) const;
     std::shared_ptr<PipelineElementWindow> GetInput() const;

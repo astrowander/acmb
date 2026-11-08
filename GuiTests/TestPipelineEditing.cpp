@@ -1,5 +1,6 @@
 #include "../Tests/test.h"
 #include "../GUI/PipelineEditing.h"
+#include "../GUI/PreviewFrameCache.h"
 #include <limits>
 
 namespace
@@ -236,6 +237,55 @@ BEGIN_TEST(SelectionSurvivesDeletionAndViewportShrink)
     selection.Select(selection.activeIndex, selection.elementSelected, 0, 1);
     EXPECT_EQ(0, selection.activeIndex);
     EXPECT_EQ(0, selection.firstVisible);
+END_TEST
+
+BEGIN_TEST(ReuseAndRequestIsolation)
+    gui::PreviewFrameCache<int> cache(8);
+    auto generation = std::make_shared<gui::PreviewCacheGeneration>();
+    gui::PreviewCacheKey key{0, 800, 600, true, false};
+    auto value = std::make_shared<const int>(42);
+    cache.Store(generation, key, value, 4);
+    EXPECT_TRUE(cache.Find(generation, key) == value);
+    auto changed = key; changed.frame = 1;
+    EXPECT_TRUE(!cache.Find(generation, changed));
+    changed = key; changed.width = 900;
+    EXPECT_TRUE(!cache.Find(generation, changed));
+    changed = key; changed.fullSize = true;
+    EXPECT_TRUE(!cache.Find(generation, changed));
+    changed = key; changed.forNextElement = false;
+    EXPECT_TRUE(!cache.Find(generation, changed));
+    EXPECT_TRUE(!cache.Find(std::make_shared<gui::PreviewCacheGeneration>(), key));
+END_TEST
+
+BEGIN_TEST(InvalidationRejectsLateResultsAndPreservesUpstream)
+    gui::PreviewFrameCache<int> cache(8);
+    auto upstream = std::make_shared<gui::PreviewCacheGeneration>();
+    auto downstream = std::make_shared<gui::PreviewCacheGeneration>();
+    gui::PreviewCacheKey key{0, 0, 0, true, true};
+    auto value = std::make_shared<const int>(42);
+    cache.Store(upstream, key, value, 4);
+    cache.Store(downstream, key, value, 4);
+    cache.Invalidate(downstream);
+    cache.Store(downstream, key, value, 4);
+    EXPECT_TRUE(!cache.Find(downstream, key));
+    EXPECT_TRUE(cache.Find(upstream, key) == value);
+END_TEST
+
+BEGIN_TEST(BudgetEvictsLeastRecentlyUsedAndRejectsOversizedFrames)
+    gui::PreviewFrameCache<int> cache(8);
+    auto generation = std::make_shared<gui::PreviewCacheGeneration>();
+    gui::PreviewCacheKey a{0, 0, 0, true, true}, b=a, c=a;
+    b.frame = 1; c.frame = 2;
+    auto value = std::make_shared<const int>(42);
+    cache.Store(generation, a, value, 4);
+    cache.Store(generation, b, value, 4);
+    EXPECT_TRUE(cache.Find(generation, a) == value);
+    cache.Store(generation, c, value, 4);
+    EXPECT_TRUE(!cache.Find(generation, b));
+    EXPECT_TRUE(cache.Find(generation, a) == value);
+    cache.Store(generation, b, value, 9);
+    EXPECT_TRUE(!cache.Find(generation, b));
+    EXPECT_TRUE(cache.Find(generation, c) == value);
 END_TEST
 
 END_SUITE

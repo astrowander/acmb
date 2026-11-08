@@ -150,7 +150,7 @@ Expected<void, std::string> LevelsWindow::AutoAdjustLevels()
 {
     const auto input = GetInput();
     if (!input) return unexpected("No input connected");
-    auto frame = input->GeneratePreviewFrame(true, true, [] { return false; });
+    auto frame = input->GetCachedPreviewFrame(true, true, [] { return false; });
     if (!frame) return unexpected(frame.error());
     try {
         if (frame->bitmap->GetPixelFormat() == PixelFormat::Bayer16)

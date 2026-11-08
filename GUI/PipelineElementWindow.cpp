@@ -20,6 +20,34 @@
 static int uniqueId = 0;
 ACMB_GUI_NAMESPACE_BEGIN
 
+namespace
+{
+    PreviewFrameCache<PipelineFrame> previewFrameCache{size_t(512) * 1024 * 1024};
+}
+
+Expected<PipelineFrame, std::string> PipelineElementWindow::GetCachedPreviewFrame(
+    bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+{
+    const auto generation = _cacheGeneration.load();
+    const auto region = fullSize ? RectF{} : MainWindow::GetInstance().GetImageRegionAvail();
+    const PreviewCacheKey key{GetPreviewedFrameNumber(), int(region.width), int(region.height),
+        forNextElement, fullSize};
+    if ((isCanceled && isCanceled()) || !generation->valid.load())
+        return unexpected("Preview generation cancelled");
+    if (auto cached = previewFrameCache.Find(generation, key))
+        return cached->CloneImage();
+    auto result = GeneratePreviewFrame(forNextElement, fullSize, isCanceled);
+    if (!result) return unexpected(result.error());
+    if ((isCanceled && isCanceled()) || !generation->valid.load())
+        return unexpected("Preview generation cancelled");
+    result->Validate();
+    const size_t bytes = (result->bitmap ? size_t(result->bitmap->GetByteSize()) : 0) +
+        (result->skyMask ? size_t(result->skyMask->GetByteSize()) : 0);
+    previewFrameCache.Store(generation, key, std::make_shared<const PipelineFrame>(*result), bytes);
+    // Tools may modify inputs in place. Never expose cached image pixels.
+    return result->CloneImage();
+}
+
 PipelineElementWindow::PipelineElementWindow(const std::string& name)
     : Window( name + "##C" + std::to_string(uniqueId++), { cElementWidth, cElementHeight } )
 {
@@ -35,7 +63,7 @@ Expected<IBitmapPtr, std::string> PipelineElementWindow::RunTaskAndReportProgres
 Expected<IBitmapPtr, std::string> PipelineElementWindow::GeneratePreviewBitmap(bool forNextElement,
     bool fullSize, std::function<bool()> isCanceled)
 {
-    auto result = GeneratePreviewFrame(forNextElement, fullSize, isCanceled);
+    auto result = GetCachedPreviewFrame(forNextElement, fullSize, isCanceled);
     if (!result) return unexpected(result.error());
     return forNextElement ? result->bitmap : GetPreviewDisplayBitmap(*result);
 }
@@ -101,11 +129,11 @@ Expected<PipelineFrame, std::string> PipelineElementWindow::GetInputPreviewFrame
     if ( !pInput )
         return unexpected("Primary input of the '" + _name + "' element is not set");
 
-    auto pInputBitmapOrErr = pInput->GeneratePreviewFrame(forNextElement, fullSize, isCanceled);
+    auto pInputBitmapOrErr = pInput->GetCachedPreviewFrame(forNextElement, fullSize, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 
-    return pInputBitmapOrErr->CloneImage();
+    return *pInputBitmapOrErr;
 }
 
 std::shared_ptr<PipelineElementWindow>  PipelineElementWindow::GetInput() const
@@ -115,6 +143,7 @@ std::shared_ptr<PipelineElementWindow>  PipelineElementWindow::GetInput() const
 
 void PipelineElementWindow::SetInput( std::shared_ptr<PipelineElementWindow> pLeftInput )
 {
+    ResetPreview(PropagationDir::Forward);
     _input = pLeftInput;
     OnInputChanged();
 }
@@ -317,7 +346,7 @@ std::string PipelineElementWindow::GeneratePreviewBitmapAsync(bool forNextElemen
                 return !reportProgress(std::nullopt);
             };
 
-            auto pPreviewOrErr = self->GeneratePreviewFrame(forNextElement, fullSize, isCanceled);
+            auto pPreviewOrErr = self->GetCachedPreviewFrame(forNextElement, fullSize, isCanceled);
             if ( !pPreviewOrErr.has_value())
             {
                 return pPreviewOrErr.error();
@@ -417,6 +446,7 @@ void PipelineElementWindow::ResetPreview( PropagationDir dir )
     for (auto& worker : _previewWorkers)
         worker.Cancel();
     _previewState = std::make_shared<PreviewState>();
+    previewFrameCache.Invalidate(_cacheGeneration.exchange(std::make_shared<PreviewCacheGeneration>()));
 
     if ( int(dir) & int(PropagationDir::Forward) )
     {
