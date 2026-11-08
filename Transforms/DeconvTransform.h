@@ -20,6 +20,11 @@ public:
         // Fixed background in native channel units (Gray uses element 0; RGB uses R/G/B).
         // Zero disables the background term; no automatic median estimation is performed.
         std::array<double, 3> _background = {};
+        // Maximum covariance-component difference between models sharing a PSF (pixel^2).
+        double _psfCovarianceStep = 0.5;
+        // Limit for one prepared PSF field and the process-wide retained-field LRU.
+        // Source images, solver buffers and concurrent in-flight fields are separate.
+        int _psfMemoryLimitMB = 256;
     };
 
 protected:

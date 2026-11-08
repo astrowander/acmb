@@ -2,7 +2,9 @@
 #include "testtools.h"
 #include "../Transforms/DeconvTransform.h"
 #include "../Transforms/DeconvPSF.h"
+#include "../Transforms/DeconvOperators.h"
 #include <random>
+#include <tbb/global_control.h>
 #include "../Registrator/registrator.h"
 #include <cmath>
 
@@ -96,6 +98,118 @@ static bool CheckCovarianceRoundTrip(const Star::MomentMatrix& expected, double 
     return CheckPSFCovariance(kernel, expected, tolerance);
 }
 
+static IBitmapPtr MakeSpatialPSFImage()
+{
+    auto image = IBitmap::Create(96, 96, PixelFormat::Gray16);
+    for (uint32_t y = 0; y < 96; ++y)
+        for (uint32_t x = 0; x < 96; ++x)
+        {
+            double value = 1000;
+            for (int i = 0; i < 4; ++i)
+            {
+                const double dx = double(x) - (i % 2 ? 73 : 22), dy = double(y) - (i / 2 ? 73 : 22);
+                const double angle = 0.15 + i * 0.25, c = std::cos(angle), s = std::sin(angle);
+                const double u = c * dx + s * dy, v = -s * dx + c * dy;
+                const double major = 2.2 + 0.15 * i;
+                value += 10000 * std::exp(-0.5 * (u * u / (major * major) + v * v / 2.25));
+            }
+            image->SetChannel(x, y, 0, uint32_t(value + 0.5));
+        }
+    return image;
+}
+
+struct OperatorTestCache
+{
+    std::vector<PSF> kernels;
+    std::vector<int> indices;
+    explicit OperatorTestCache(int width, int height, bool large = false)
+    {
+        kernels.push_back({1, {1}});
+        kernels.push_back({3, {0, 0.1, 0, 0.2, 0.3, 0.1, 0, 0.3, 0}});
+        PSF medium{7, std::vector<double>(49)};
+        double mass = 0;
+        for (size_t i = 0; i < medium.data.size(); ++i)
+            mass += (medium.data[i] = 1 + double((i * 13) % 11));
+        for (double& value : medium.data) value /= mass;
+        kernels.push_back(medium);
+        if (large)
+        {
+            PSF wide{129, std::vector<double>(129 * 129)};
+            wide(64, 64) = 0.4;
+            wide(64, 0) = 0.2;
+            wide(0, 64) = 0.2;
+            wide(128, 64) = 0.2;
+            kernels.push_back(std::move(wide));
+        }
+        for (int y = 0; y < height; ++y)
+            for (int x = 0; x < width; ++x)
+                indices.push_back(large && x % 64 == 0 && y % 32 == 0 ? 3
+                    : ((x / 5 + y / 3) % 11 == 0 ? -1 : (x * 3 + y * 7) % 3));
+        if (!large) indices.front() = 1;
+    }
+    const PSF& GetPSF(int i) const
+    {
+        static const PSF empty;
+        return indices[i] < 0 ? empty : kernels[indices[i]];
+    }
+    int GetMaxRadius() const { return kernels.back().size / 2; }
+};
+
+// Original scalar scatter/gather order is the oracle for exact operator equivalence.
+template<size_t Channels>
+static std::vector<double> SerialPSFOperator(const std::vector<double>& input, int width, int height,
+    const OperatorTestCache& cache, bool transpose)
+{
+    std::vector<double> result(input.size());
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x)
+        {
+            const auto& psf = cache.GetPSF(y * width + x);
+            for (int py = 0; py < psf.size; ++py)
+                for (int px = 0; px < psf.size; ++px)
+                {
+                    const int xx = x + px - psf.size / 2, yy = y + py - psf.size / 2;
+                    if (xx < 0 || yy < 0 || xx >= width || yy >= height) continue;
+                    for (size_t c = 0; c < Channels; ++c)
+                    {
+                        const size_t source = (size_t(y) * width + x) * Channels + c;
+                        const size_t destination = (size_t(yy) * width + xx) * Channels + c;
+                        if (transpose) result[source] += input[destination] * psf(py, px);
+                        else result[destination] += input[source] * psf(py, px);
+                    }
+                }
+        }
+    return result;
+}
+
+template<size_t Channels>
+static bool CheckParallelOperators(int width, int height, bool large = false)
+{
+    OperatorTestCache cache(width, height, large);
+    std::vector<double> x(size_t(width) * height * Channels), y(x.size());
+    for (size_t i = 0; i < x.size(); ++i)
+    {
+        x[i] = (int(i * 17 % 257) - 128) / 29.0;
+        y[i] = (int(i * 23 % 131) - 65) / 31.0;
+    }
+    const auto referenceH = SerialPSFOperator<Channels>(x, width, height, cache, false);
+    const auto referenceHT = SerialPSFOperator<Channels>(y, width, height, cache, true);
+    std::vector<double> serialH, serialHT, hx(x.size() + 17, 123), hty(x.size() + 17, 123);
+    {
+        tbb::global_control limit(tbb::global_control::max_allowed_parallelism, 1);
+        detail::ApplyPSFForward<Channels>(x, serialH, width, height, cache);
+        detail::ApplyPSFTranspose<Channels>(y, serialHT, width, height, cache);
+    }
+    detail::ApplyPSFForward<Channels>(x, hx, width, height, cache);
+    detail::ApplyPSFTranspose<Channels>(y, hty, width, height, cache);
+    double lhs = 0, rhs = 0;
+    for (size_t i = 0; i < x.size(); ++i) { lhs += hx[i] * y[i]; rhs += x[i] * hty[i]; }
+    const bool valid = hx == referenceH && hty == referenceHT && serialH == hx && serialHT == hty
+        && std::abs(lhs - rhs) <= 1e-10 * std::max({1.0, std::abs(lhs), std::abs(rhs)});
+    if (!valid) std::cout << "Operator mismatch: " << width << 'x' << height << ", channels=" << Channels << std::endl;
+    return valid;
+}
+
 BEGIN_SUITE(DeconvTransform)
 
 BEGIN_TEST(EmptyStarsAndReusedTransform)
@@ -146,16 +260,20 @@ END_TEST
 BEGIN_TEST(SettingsInterpolation)
 DeconvTransform::Settings a{10, 5, 25, 8, 0, {100, 200, 300}};
 DeconvTransform::Settings b{20, 9, 35, 12, 1, {300, 400, 500}};
+a._psfCovarianceStep = 0.01; b._psfCovarianceStep = 0.09;
+a._psfMemoryLimitMB = 32; b._psfMemoryLimitMB = 96;
 auto mid = DeconvTransform::Interpolate(a, b, 0.5);
 EXPECT_TRUE(mid._thresholdPercents == 15 && mid._minStarSize == 7 && mid._maxStarSize == 30 && mid._iterations == 10 && mid._intensity == 0.5);
 EXPECT_TRUE((mid._background == std::array<double, 3>{200, 300, 400}));
+EXPECT_NEAR(0.05, mid._psfCovarianceStep, 1e-12);
+EXPECT_EQ(64, mid._psfMemoryLimitMB);
 auto end = DeconvTransform::Interpolate(a, b, 1);
 EXPECT_TRUE(end._background == b._background);
 EXPECT_TRUE(end._thresholdPercents == b._thresholdPercents && end._minStarSize == b._minStarSize && end._maxStarSize == b._maxStarSize && end._iterations == b._iterations && end._intensity == b._intensity);
 END_TEST
 
 BEGIN_TEST(Validation)
-for (int field = 0; field < 9; ++field)
+for (int field = 0; field < 14; ++field)
 {
     auto invalid = [field]()
     {
@@ -171,6 +289,11 @@ for (int field = 0; field < 9; ++field)
         case 6: settings._background[0] = -1; break;
         case 7: settings._background[1] = std::numeric_limits<double>::infinity(); break;
         case 8: settings._background[2] = 65536; break;
+        case 9: settings._psfCovarianceStep = 0; break;
+        case 10: settings._psfCovarianceStep = std::numeric_limits<double>::quiet_NaN(); break;
+        case 11: settings._psfCovarianceStep = 1.1; break;
+        case 12: settings._psfMemoryLimitMB = 0; break;
+        case 13: settings._psfMemoryLimitMB = 4097; break;
         }
         DeconvTransform::Create(PixelFormat::Gray16, settings);
     };
@@ -438,6 +561,174 @@ rejected = false;
 try { MakePSF(3, 1, 0.01, std::atan(0.5)); }
 catch (const std::domain_error&) { rejected = true; }
 EXPECT_TRUE(rejected);
+END_TEST
+
+BEGIN_TEST(PreparedPSFReuseAndInvalidation)
+ClearDeconvPSFReuseCache();
+auto image = MakeSpatialPSFImage();
+DeconvTransform::Settings settings;
+settings._iterations = 1;
+DeconvTransform::ApplyTransform(image, settings);
+auto stats = GetDeconvPSFReuseCacheStats();
+EXPECT_EQ(size_t(1), stats.builds);
+EXPECT_EQ(size_t(1), stats.entries);
+EXPECT_TRUE(stats.bytes > 0 && stats.bytes <= stats.limit);
+settings._iterations = 2;
+settings._intensity = 0.5;
+settings._background[0] = 1000;
+auto reused = DeconvTransform::ApplyTransform(image->Clone(), settings);
+stats = GetDeconvPSFReuseCacheStats();
+EXPECT_EQ(size_t(1), stats.builds);
+EXPECT_EQ(size_t(1), stats.hits);
+ClearDeconvPSFReuseCache();
+auto fresh = DeconvTransform::ApplyTransform(image, settings);
+EXPECT_TRUE(BitmapsAreEqual(fresh, reused));
+image->SetChannel(0, 0, 0, 999);
+DeconvTransform::ApplyTransform(image, settings);
+EXPECT_EQ(size_t(2), GetDeconvPSFReuseCacheStats().builds);
+settings._psfCovarianceStep = 0.1;
+DeconvTransform::ApplyTransform(image, settings);
+EXPECT_EQ(size_t(3), GetDeconvPSFReuseCacheStats().builds);
+settings._thresholdPercents = 11;
+DeconvTransform::ApplyTransform(image, settings);
+EXPECT_EQ(size_t(4), GetDeconvPSFReuseCacheStats().builds);
+ClearDeconvPSFReuseCache();
+END_TEST
+
+BEGIN_TEST(ParallelPSFGenerationIsDeterministic)
+auto image = MakeSpatialPSFImage();
+DeconvTransform::Settings settings;
+settings._iterations = 1;
+ClearDeconvPSFReuseCache();
+IBitmapPtr serial;
+{
+    tbb::global_control limit(tbb::global_control::max_allowed_parallelism, 1);
+    serial = DeconvTransform::ApplyTransform(image, settings);
+}
+ClearDeconvPSFReuseCache();
+auto parallel = DeconvTransform::ApplyTransform(image, settings);
+EXPECT_TRUE(BitmapsAreEqual(serial, parallel));
+ClearDeconvPSFReuseCache();
+END_TEST
+
+BEGIN_TEST(PreparedPSFReuseMemoryBudget)
+ClearDeconvPSFReuseCache();
+DeconvTransform::Settings settings;
+settings._iterations = 1;
+settings._psfMemoryLimitMB = 1;
+auto first = MakeDeconvImage(1);
+DeconvTransform::ApplyTransform(first, settings);
+EXPECT_TRUE(GetDeconvPSFReuseCacheStats().bytes <= 1024 * 1024);
+for (int i = 0; i < 40; ++i)
+{
+    auto image = first->Clone();
+    image->SetChannel(0, 0, 0, 900 + i);
+    DeconvTransform::ApplyTransform(image, settings);
+    EXPECT_TRUE(GetDeconvPSFReuseCacheStats().bytes <= 1024 * 1024);
+}
+const auto before = GetDeconvPSFReuseCacheStats();
+EXPECT_TRUE(before.entries < 41);
+DeconvTransform::ApplyTransform(first, settings);
+EXPECT_EQ(before.builds + 1, GetDeconvPSFReuseCacheStats().builds);
+settings._psfCovarianceStep = 0.001;
+bool rejected = false;
+try { DeconvTransform::ApplyTransform(MakeSpatialPSFImage(), settings); }
+catch (const std::length_error&) { rejected = true; }
+EXPECT_TRUE(rejected);
+EXPECT_TRUE(GetDeconvPSFReuseCacheStats().bytes <= 1024 * 1024);
+ClearDeconvPSFReuseCache();
+END_TEST
+
+BEGIN_TEST(CoarsePSFCachePreservesCovarianceBudget)
+std::unordered_map<PSFCacheKey, PSF, PSFCacheKeyHasher> kernels;
+size_t hits = 0;
+for (double sigma : {0.75, 1.04, 1.5, 2.0})
+    for (double length : {0.5, 2.3, 6.0137})
+        for (int i = -15; i <= 15; ++i)
+        {
+            const auto covariance = ReferenceCovariance(sigma, length, i * 0.1);
+            const auto key = CalculatePSFCacheKey(covariance);
+            EXPECT_TRUE(key.has_value());
+            if (!key) continue;
+            auto found = kernels.find(*key);
+            if (found == kernels.end())
+            {
+                const auto m = CalculateStarMoments(covariance);
+                EXPECT_TRUE(m.has_value());
+                if (!m) continue;
+                found = kernels.emplace(*key, MakePSF(CalcKernelSize(m->sigma, m->L), m->L, m->sigma, m->theta)).first;
+            }
+            else ++hits;
+            EXPECT_TRUE(CheckPSFCovariance(found->second, covariance, psfCacheCovarianceStep + 1e-8));
+        }
+EXPECT_TRUE(hits > 0);
+END_TEST
+
+BEGIN_TEST(ParallelOperatorsMatchScalarAndAreAdjoints)
+for (const auto& size : std::array<Size, 7>{{{1, 1}, {1, 83}, {133, 1}, {127, 31}, {128, 32}, {129, 65}, {257, 67}}})
+{
+    EXPECT_TRUE(CheckParallelOperators<1>(size.width, size.height));
+    EXPECT_TRUE(CheckParallelOperators<3>(size.width, size.height));
+}
+// The 129-wide kernels exceed a tile and the image height; exercise long halos and clipping.
+EXPECT_TRUE(CheckParallelOperators<1>(131, 67, true));
+EXPECT_TRUE(CheckParallelOperators<3>(131, 67, true));
+END_TEST
+
+BEGIN_TEST(ParallelOperatorsMatchExplicitMatrix)
+constexpr int width = 5, height = 4, pixels = width * height;
+OperatorTestCache cache(width, height);
+std::vector<double> matrix(pixels * pixels), x(pixels), y(pixels), hx, hty;
+for (int source = 0; source < pixels; ++source)
+{
+    const auto& psf = cache.GetPSF(source);
+    for (int destination = 0; destination < pixels; ++destination)
+    {
+        const int px = destination % width - source % width + psf.size / 2;
+        const int py = destination / width - source / width + psf.size / 2;
+        if (px >= 0 && py >= 0 && px < psf.size && py < psf.size)
+            matrix[destination * pixels + source] = psf(py, px);
+    }
+    x[source] = (source - 8) / 7.0;
+    y[source] = (source % 7 - 3) / 11.0;
+}
+detail::ApplyPSFForward<1>(x, hx, width, height, cache);
+detail::ApplyPSFTranspose<1>(y, hty, width, height, cache);
+for (int i = 0; i < pixels; ++i)
+{
+    double expectedH = 0, expectedHT = 0;
+    for (int j = 0; j < pixels; ++j)
+    {
+        expectedH += matrix[i * pixels + j] * x[j];
+        expectedHT += matrix[j * pixels + i] * y[j];
+    }
+    EXPECT_NEAR(expectedH, hx[i], 1e-12);
+    EXPECT_NEAR(expectedHT, hty[i], 1e-12);
+}
+END_TEST
+
+BEGIN_TEST(ParallelRestorationPreservesPixelsAcrossFormats)
+auto gray = MakeSpatialPSFImage();
+for (PixelFormat format : {PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::RGB24, PixelFormat::RGB48})
+{
+    auto image = IBitmap::Create(145, 83, format);
+    for (uint32_t y = 0; y < 83; ++y)
+        for (uint32_t x = 0; x < 145; ++x)
+            for (uint32_t c = 0; c < ChannelCount(format); ++c)
+                image->SetChannel(x, y, c, uint32_t(gray->GetChannel(x % 96, y, 0) * (0.8 + 0.1 * c) / (BytesPerChannel(format) == 1 ? 64 : 1)));
+    DeconvTransform::Settings settings;
+    settings._iterations = 2;
+    ClearDeconvPSFReuseCache();
+    IBitmapPtr serial;
+    {
+        tbb::global_control limit(tbb::global_control::max_allowed_parallelism, 1);
+        serial = DeconvTransform::ApplyTransform(image, settings);
+    }
+    ClearDeconvPSFReuseCache();
+    auto parallel = DeconvTransform::ApplyTransform(image, settings);
+    EXPECT_TRUE(BitmapsAreEqual(serial, parallel));
+}
+ClearDeconvPSFReuseCache();
 END_TEST
 
 END_SUITE

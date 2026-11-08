@@ -50,6 +50,7 @@ public:
         case 12: return {ToolGroup::Cleanup, 0};
         case 15: return {ToolGroup::Cleanup, 1};
         case 16: return {ToolGroup::Cleanup, 2};
+        case 18: return {ToolGroup::Cleanup, 3};
         default: return {ToolGroup::Other, id};
         }
     }

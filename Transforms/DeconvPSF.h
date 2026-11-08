@@ -21,7 +21,7 @@ struct StarMoments
 
 // Cache approximation is separate from model estimation. Two covariances sharing
 // a key differ by at most this amount in each component (in pixel^2).
-inline constexpr double psfCacheCovarianceStep = 0.001;
+inline constexpr double psfCacheCovarianceStep = 0.5;
 struct PSFCacheKey
 {
     int64_t xx;
@@ -38,7 +38,20 @@ struct PSFCacheKeyHasher
     }
 };
 // Unrepresentable or nonfinite keys bypass cache reuse; they are never cast to integers.
-std::optional<PSFCacheKey> CalculatePSFCacheKey(const Star::MomentMatrix& m);
+std::optional<PSFCacheKey> CalculatePSFCacheKey(const Star::MomentMatrix& m, double step = psfCacheCovarianceStep);
+
+struct PSFReuseCacheStats
+{
+    size_t bytes = 0;
+    size_t limit = 0;
+    size_t entries = 0;
+    size_t hits = 0;
+    size_t builds = 0;
+    size_t kernels = 0;
+};
+// Diagnostics for tests/benchmarks. Clearing retained data does not invalidate active users.
+PSFReuseCacheStats GetDeconvPSFReuseCacheStats();
+void ClearDeconvPSFReuseCache();
 
 struct PSF
 {

@@ -115,7 +115,7 @@ for (uint32_t y = 0; y < 48; ++y)
 for (uint32_t y = 23; y <= 25; ++y)
     for (uint32_t x = 23; x <= 25; ++x)
         image->SetChannel(x, y, 0, 1200);
-// Both are below the detection threshold; only the positive wing has moment weight.
+// Both are below the detection threshold and contribute signed moment weights.
 image->SetChannel(24, 28, 0, 1050);
 image->SetChannel(24, 20, 0, 950);
 Registrator detector(10, 3, 25);
@@ -125,12 +125,12 @@ EXPECT_EQ(size_t(1), stars.size());
 if (stars.size() == 1)
 {
     const auto& star = stars.front();
-    const double offset = 200.0 / 1850.0;
+    const double offset = 400.0 / 1800.0;
     EXPECT_EQ((Rect{23, 23, 3, 3}), star.rect);
     EXPECT_NEAR(24.0, star.center.x, 1e-10);
     EXPECT_NEAR(24.0 + offset, star.center.y, 1e-10);
-    EXPECT_NEAR(1200.0 / 1850.0, star.m.xx, 1e-10);
-    EXPECT_NEAR(2000.0 / 1850.0 - offset * offset, star.m.yy, 1e-10);
+    EXPECT_NEAR(1200.0 / 1800.0, star.m.xx, 1e-10);
+    EXPECT_NEAR(1200.0 / 1800.0 - offset * offset, star.m.yy, 1e-10);
     EXPECT_NEAR(0.0, star.m.xy, 1e-10);
 }
 END_TEST
@@ -183,6 +183,40 @@ if (stars.size() == 1)
     EXPECT_NEAR(2.0 / 3.0, stars[0].m.xx, 1e-10);
     EXPECT_NEAR(2.0 / 3.0, stars[0].m.yy, 1e-10);
     EXPECT_NEAR(0.0, stars[0].m.xy, 1e-10);
+}
+END_TEST
+
+BEGIN_TEST(TestInvalidSignedMomentsKeepDetection)
+for (int scenario = 0; scenario < 3; ++scenario)
+{
+    auto image = IBitmap::Create(48, 48, PixelFormat::Gray16);
+    for (uint32_t y = 0; y < 48; ++y)
+        for (uint32_t x = 0; x < 48; ++x)
+            image->SetChannel(x, y, 0, 1000);
+    for (uint32_t y = 23; y <= 25; ++y)
+        for (uint32_t x = 23; x <= 25; ++x)
+            image->SetChannel(x, y, 0, 1200);
+    if (scenario < 2)
+    {
+        // Zero or negative total flux in the measurement aperture.
+        for (uint32_t y = 20; y <= 28; ++y)
+            for (uint32_t x = 20; x <= 28; ++x)
+                if (x < 23 || x > 25 || y < 23 || y > 25)
+                    image->SetChannel(x, y, 0, scenario == 0 ? 975 : 974);
+    }
+    else
+        // Positive flux but an indefinite covariance from a negative distant residual.
+        image->SetChannel(28, 24, 0, 900);
+    Registrator detector(10, 3, 25);
+    detector.Registrate(image);
+    const auto& stars = detector.GetStars()[0];
+    EXPECT_EQ(size_t(1), stars.size());
+    if (stars.size() == 1)
+    {
+        EXPECT_NEAR(24.0, stars.front().center.x, 1e-10);
+        EXPECT_NEAR(24.0, stars.front().center.y, 1e-10);
+        EXPECT_TRUE(stars.front().m == Star::MomentMatrix{});
+    }
 }
 END_TEST
 

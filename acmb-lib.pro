@@ -111,6 +111,7 @@ HEADERS += \
     Transforms/DebayerTransform.h \
     Transforms/DeconvTransform.h \
     Transforms/DeconvPSF.h \
+    Transforms/DeconvOperators.h \
     Transforms/ResizeTransform.h \
     Transforms/SaturationTransform.h \
     Transforms/basetransform.h \

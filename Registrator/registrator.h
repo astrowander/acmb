@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <cmath>
 #include "star.h"
 
 ACMB_NAMESPACE_BEGIN
@@ -73,48 +74,11 @@ private:
                     InspectStar(star, threshold, pData, j, i, w, h, roi);
                     if (star.rect.width >= _minStarSize && star.rect.width <= _maxStarSize && star.rect.height >= _minStarSize && star.rect.height <= _maxStarSize)
                     {
-                        // Pad the detected bounds equally on every side, then clip to the image.
-                        const int left = std::max(0, star.rect.x - star.rect.width);
-                        const int top = std::max(0, star.rect.y - star.rect.height);
-                        const int right = std::min(int(w), star.rect.x + 2 * star.rect.width);
-                        const int bottom = std::min(int(h), star.rect.y + 2 * star.rect.height);
-                        const double bgValue = *median;
-
-                        // Use identical nonnegative, background-subtracted weights for the
-                        // centroid, normalization and central second moments. Read the immutable
-                        // copy because detection clears pixels in the working image.
-                        double sumLuminance = 0.0;
-                        PointD weightedPosition{};
-                        for (int y = top; y < bottom; ++y)
-                        {
-                            for (int x = left; x < right; ++x)
-                            {
-                                const double weight = std::max(0.0, double(pDataCopy[y * w + x]) - bgValue);
-                                sumLuminance += weight;
-                                weightedPosition.x += (x - left) * weight;
-                                weightedPosition.y += (y - top) * weight;
-                            }
-                        }
-                        if (sumLuminance <= 0.0)
-                            continue;
-                        star.center = {left + weightedPosition.x / sumLuminance,
-                                       top + weightedPosition.y / sumLuminance};
-                        star.m = {};
-                        for (int y = top; y < bottom; ++y)
-                        {
-                            for (int x = left; x < right; ++x)
-                            {
-                                const double weight = std::max(0.0, double(pDataCopy[y * w + x]) - bgValue);
-                                const double dx = x - star.center.x;
-                                const double dy = y - star.center.y;
-                                star.m.xx += dx * dx * weight;
-                                star.m.yy += dy * dy * weight;
-                                star.m.xy += dx * dy * weight;
-                            }
-                        }
-                        star.m.xx /= sumLuminance;
-                        star.m.yy /= sumLuminance;
-                        star.m.xy /= sumLuminance;
+                        star.center.x /= star.luminance;
+                        star.center.y /= star.luminance;
+                        // Keep the detection centroid when the signed moment estimate is
+                        // unreliable. Zero moments mark it unusable for PSF estimation.
+                        MeasureStarMoments(star, pDataCopy, int(w), int(h), double(*median));
 
                         res.push_back(star);
                     }                   
@@ -124,6 +88,58 @@ private:
         }
 
         return res;
+    }
+
+    template<typename ChannelType>
+    static void MeasureStarMoments(Star& star, const ChannelType* data, int width, int height, double background)
+    {
+        const int left = std::max(0, star.rect.x - star.rect.width);
+        const int top = std::max(0, star.rect.y - star.rect.height);
+        const int right = std::min(width, star.rect.x + 2 * star.rect.width);
+        const int bottom = std::min(height, star.rect.y + 2 * star.rect.height);
+        double flux = 0.0, absoluteFlux = 0.0;
+        PointD weightedPosition{};
+        star.m = {};
+        // Signed residuals allow positive and negative background noise to cancel.
+        // Use the same aperture and weights for flux, centroid and covariance.
+        for (int y = top; y < bottom; ++y)
+            for (int x = left; x < right; ++x)
+            {
+                const double weight = double(data[y * width + x]) - background;
+                flux += weight;
+                absoluteFlux += std::abs(weight);
+                weightedPosition.x += (x - left) * weight;
+                weightedPosition.y += (y - top) * weight;
+            }
+        // Avoid dividing by nonpositive or nearly cancelled flux.
+        if (!std::isfinite(flux) || flux <= 0.0 || flux <= 1e-6 * absoluteFlux)
+            return;
+        const PointD center{left + weightedPosition.x / flux, top + weightedPosition.y / flux};
+        if (!std::isfinite(center.x) || !std::isfinite(center.y)
+            || center.x < left || center.x >= right || center.y < top || center.y >= bottom)
+            return;
+        Star::MomentMatrix moments;
+        for (int y = top; y < bottom; ++y)
+            for (int x = left; x < right; ++x)
+            {
+                const double weight = double(data[y * width + x]) - background;
+                const double dx = x - center.x, dy = y - center.y;
+                moments.xx += dx * dx * weight;
+                moments.yy += dy * dy * weight;
+                moments.xy += dx * dy * weight;
+            }
+        moments.xx /= flux;
+        moments.yy /= flux;
+        moments.xy /= flux;
+        if (!std::isfinite(moments.xx) || !std::isfinite(moments.yy) || !std::isfinite(moments.xy)
+            || moments.xx <= 0.0 || moments.yy <= 0.0)
+            return;
+        const double scale = std::max(moments.xx, moments.yy);
+        const double xx = moments.xx / scale, yy = moments.yy / scale, xy = moments.xy / scale;
+        if (!std::isfinite(xy) || std::fma(xx, yy, -xy * xy) <= 0.0)
+            return;
+        star.center = center;
+        star.m = moments;
     }
 
     template <typename ChannelType>

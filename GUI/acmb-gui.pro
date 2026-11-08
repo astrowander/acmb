@@ -32,6 +32,7 @@ INCLUDEPATH += "./imgui/"\
 SOURCES += \
         ConverterWindow.cpp \
         CropWindow.cpp \
+        DeconvWindow.cpp \
         SelectSkyGroundWindow.cpp \
         RegionalProcessing.cpp \
         RegionalStacker.cpp \
@@ -65,6 +66,7 @@ SOURCES += \
 HEADERS += \
     ConverterWindow.h \
     CropWindow.h \
+    DeconvWindow.h \
     SelectSkyGroundWindow.h \
     SkyGroundSelection.h \
     SkyGroundMask.h \

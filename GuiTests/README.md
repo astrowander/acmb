@@ -315,3 +315,18 @@ panel becomes docked. Every control in long drawer fixtures is revealed and
 clicked across small sizes and font scales. `MainWindowPanels` covers exact
 mode thresholds, preview fitting, and the size/scale matrix. Native rendering and real processing still require the
 full-application completion checks above.
+
+## Deconvolution window integration tests (Windows)
+
+These tests link the actual GUI tools and exercise native-resolution preview requests,
+preview/export equivalence, masks, metadata, cancellation, keyframes, and save/load.
+Build the core library first, then from the repository root in PowerShell:
+
+```powershell
+$deconvTests = (Resolve-Path GuiTests/DeconvWindowTests.targets).Path
+msbuild GUI/acmb-gui.vcxproj /p:Configuration=Debug /p:Platform=x64 /p:BuildProjectReferences=false /p:ForceImportAfterCppTargets="$deconvTests"
+GUI/x64/Debug/acmb-deconv-window-tests.exe
+```
+
+Run with the same dependency DLL search paths as acmb-gui. A normal GUI build
+omits the test targets and keeps its original entry point.

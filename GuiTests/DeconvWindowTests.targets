@@ -1,0 +1,14 @@
+<Project>
+  <!-- Integration tests use real GUI tools and the native preview pipeline without a display. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'acmb-gui'">
+    <TargetName>acmb-deconv-window-tests</TargetName>
+    <TargetPath>$(OutDir)$(TargetName)$(TargetExt)</TargetPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'acmb-gui'">
+    <ClCompile Remove="main.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)main.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)TestDeconvWindow.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Tests\TestRunner.cpp" />
+    <ResourceCompile Remove="@(ResourceCompile)" />
+  </ItemGroup>
+</Project>

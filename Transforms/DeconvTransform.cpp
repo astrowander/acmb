@@ -1,5 +1,6 @@
 #include "DeconvTransform.h"
 #include "DeconvPSF.h"
+#include "DeconvOperators.h"
 #include "converter.h"
 #include "../Registrator/registrator.h"
 #include "../Geometry/delaunator.hpp"
@@ -8,17 +9,22 @@
 #include <optional>
 #include <algorithm>
 #include <unordered_map>
+#include <list>
+#include <mutex>
+#include <tbb/parallel_for.h>
 
 
 ACMB_NAMESPACE_BEGIN
 
 static constexpr double epsilon = 1e-6;
 
-std::optional<PSFCacheKey> CalculatePSFCacheKey(const Star::MomentMatrix& m)
+std::optional<PSFCacheKey> CalculatePSFCacheKey(const Star::MomentMatrix& m, double step)
 {
-    const auto quantize = [](double value) -> std::optional<int64_t>
+    if (!std::isfinite(step) || step <= 0.0)
+        return std::nullopt;
+    const auto quantize = [step](double value) -> std::optional<int64_t>
     {
-        const double bin = std::round(value / psfCacheCovarianceStep);
+        const double bin = std::round(value / step);
         // A strict limit also avoids double's rounded-up representation of INT64_MAX.
         if (!std::isfinite(bin) || std::abs(bin) >= double(std::numeric_limits<int64_t>::max()))
             return std::nullopt;
@@ -581,14 +587,35 @@ using PositionToStarAndMomentsMap = std::unordered_map <PointD, std::pair<Star, 
 
 class PSFCache
 {
-    std::unordered_map<PSFCacheKey, int, PSFCacheKeyHasher> _psfIdxCache;
     std::vector<PSF> _psfCache;
     std::vector<int> _psfIndices;
+    size_t _memoryLimit;
+    int _maxRadius = 0;
     
 public:
-    PSFCache(int width, int height)
-        : _psfIndices(width * height, -1)
+    PSFCache(int width, int height, size_t memoryLimit)
+        : _memoryLimit(memoryLimit)
     {
+        if (size_t(width) * height > memoryLimit / sizeof(int))
+            throw std::length_error("Deconvolution PSF map exceeds memory limit");
+        _psfIndices.assign(size_t(width) * height, -1);
+    }
+
+    size_t KernelCount() const { return _psfCache.size(); }
+    int GetMaxRadius() const { return _maxRadius; }
+
+    size_t MemoryUsageBytes() const
+    {
+        size_t bytes = sizeof(*this) + _psfIndices.capacity() * sizeof(int) + _psfCache.capacity() * sizeof(PSF);
+        for (const auto& psf : _psfCache)
+            bytes += psf.data.capacity() * sizeof(double);
+        return bytes;
+    }
+
+    void CheckMemory(size_t bytes) const
+    {
+        if (bytes > _memoryLimit)
+            throw std::length_error("Deconvolution PSFs exceed memory limit; increase PSF tolerance or cache memory");
     }
 
     const PSF& GetPSF(int px) const
@@ -605,49 +632,30 @@ public:
 
     void Clear()
     {
-        _psfIdxCache.clear();
         _psfCache.clear();
+        _maxRadius = 0;
         std::fill(_psfIndices.begin(), _psfIndices.end(), -1);
     }
 
-    void GenerateFromOneStar(const Star& star, const StarMoments& moments, int width, int height)
+    void GenerateFromOneStar(const StarMoments& moments, int width, int height)
     {
         Clear();
-        PSF psf = MakePSF(CalcKernelSize(moments.sigma, moments.L), moments.L, moments.sigma, moments.theta);
-
-        /*Star::MomentMatrix psfMatrix;
-        double sum = 0.0;
-        for (int y = 0; y < psf.size; ++y)
-        {
-            for (int x = 0; x < psf.size; ++x)
-            {
-                double value = psf(y, x);
-                double dx = x - psf.size / 2;
-                double dy = y - psf.size / 2;
-                psfMatrix.xx += value * dx * dx;
-                psfMatrix.yy += value * dy * dy;
-                psfMatrix.xy += value * dx * dy;
-
-                sum += value;
-            }
-        }
-
-        psfMatrix.xx /= sum;
-        psfMatrix.yy /= sum;
-        psfMatrix.xy /= sum;
-
-        auto psfMomentsOpt = CalculateStarMoments(psfMatrix);
-
-        auto psfBitmap = psf.GetAsBitmap("");
-        psfBitmap->Save(psfBitmap, "F:\\Projects\\AstroCombine\\Tests\\TestFiles\\TIFF\\psf.tif");*/
-
-        _psfCache.push_back(std::move(psf));
-        _psfIndices.assign(width * height, 0);
+        const int size = CalcKernelSize(moments.sigma, moments.L);
+        CheckMemory(MemoryUsageBytes() + sizeof(PSF) + size_t(size) * size * sizeof(double));
+        _psfCache.push_back(MakePSF(size, moments.L, moments.sigma, moments.theta));
+        _maxRadius = size / 2;
+        std::fill(_psfIndices.begin(), _psfIndices.end(), 0);
+        CheckMemory(MemoryUsageBytes());
     }
 
-    void Generate(const std::vector<Triangle>& triangles, const std::vector<PointD>& hullPoints, const std::vector<int>& triangleIndices, const PositionToStarAndMomentsMap& starMomentsMap, int width, int height)
+    void Generate(const std::vector<Triangle>& triangles, const std::vector<PointD>& hullPoints, const std::vector<int>& triangleIndices, const PositionToStarAndMomentsMap& starMomentsMap, int width, int height, double step)
     {
         Clear();
+        struct Representative { StarMoments moments; int size; };
+        std::vector<Representative> representatives;
+        std::unordered_map<PSFCacheKey, int, PSFCacheKeyHasher> indices;
+        size_t plannedBytes = sizeof(*this) + _psfIndices.capacity() * sizeof(int);
+
 
         for ( int y = 0; y < int(height); ++y )
         {
@@ -696,21 +704,21 @@ public:
                     continue;
 
                 const StarMoments& moments = momentsOpt.value();
-                const auto cacheKey = CalculatePSFCacheKey(m);
-                auto psfIt = cacheKey ? _psfIdxCache.find(*cacheKey) : _psfIdxCache.end();
+                const auto cacheKey = CalculatePSFCacheKey(m, step);
+                auto psfIt = cacheKey ? indices.find(*cacheKey) : indices.end();
                 int psfIdx = -1;
 
-                if ( psfIt == _psfIdxCache.end() )
+                if ( psfIt == indices.end() )
                 {
-                    int kernelSize = CalcKernelSize(moments.sigma, moments.L);
-                    PSF psf = MakePSF(kernelSize, moments.L, moments.sigma, moments.theta);
-
-                    psfIdx = static_cast<int>(_psfCache.size());
-                    _psfCache.push_back(std::move(psf));
-                    // The first full-precision model in the bin is the representative.
-                    // Later hits reuse it within the documented covariance budget.
+                    const int size = CalcKernelSize(moments.sigma, moments.L);
+                    const size_t bytes = sizeof(PSF) + size_t(size) * size * sizeof(double);
+                    if (bytes > _memoryLimit - std::min(_memoryLimit, plannedBytes))
+                        CheckMemory(_memoryLimit + 1);
+                    plannedBytes += bytes;
+                    psfIdx = static_cast<int>(representatives.size());
+                    representatives.push_back({moments, size});
                     if (cacheKey)
-                        _psfIdxCache.insert({ *cacheKey, psfIdx });
+                        indices.insert({*cacheKey, psfIdx});
                 }
                 else
                 {
@@ -720,8 +728,118 @@ public:
                 _psfIndices[y * width + x] = psfIdx;
             }
         }
+        // Publish nothing until all independent kernels have completed. Raster-order
+        // representatives above make results deterministic across worker counts.
+        indices.clear();
+        indices.rehash(0);
+        _psfCache.resize(representatives.size());
+        for (const auto& representative : representatives)
+            _maxRadius = std::max(_maxRadius, representative.size / 2);
+        tbb::parallel_for(size_t(0), representatives.size(), [&](size_t i)
+        {
+            const auto& representative = representatives[i];
+            const auto& m = representative.moments;
+            _psfCache[i] = MakePSF(representative.size, m.L, m.sigma, m.theta);
+        });
+        CheckMemory(MemoryUsageBytes());
+    }
+
+};
+
+namespace
+{
+struct PreparedPSFEntry
+{
+    uint32_t width, height;
+    PixelFormat format;
+    double threshold, step;
+    int minStarSize, maxStarSize;
+    std::vector<char> pixels;
+    std::shared_ptr<const PSFCache> field;
+    size_t bytes;
+};
+struct PreparedPSFPool
+{
+    std::mutex mutex;
+    std::list<PreparedPSFEntry> entries;
+    PSFReuseCacheStats stats;
+    void Trim(size_t limit)
+    {
+        stats.limit = limit;
+        while (stats.bytes > limit && !entries.empty())
+        {
+            stats.bytes -= entries.back().bytes;
+            entries.pop_back();
+        }
     }
 };
+PreparedPSFPool& PSFPool() { static PreparedPSFPool pool; return pool; }
+
+bool MatchesPrepared(const PreparedPSFEntry& entry, IBitmapPtr source, const DeconvTransform::Settings& settings)
+{
+    return entry.width == source->GetWidth() && entry.height == source->GetHeight()
+        && entry.format == source->GetPixelFormat() && entry.threshold == settings._thresholdPercents
+        && entry.step == settings._psfCovarianceStep && entry.minStarSize == settings._minStarSize
+        && entry.maxStarSize == settings._maxStarSize && entry.pixels.size() == source->GetByteSize()
+        && std::memcmp(entry.pixels.data(), source->GetPlanarScanline(0), entry.pixels.size()) == 0;
+}
+std::shared_ptr<const PSFCache> FindPreparedPSFs(IBitmapPtr source, const DeconvTransform::Settings& settings, size_t limit)
+{
+    auto& pool = PSFPool();
+    std::lock_guard lock(pool.mutex);
+    pool.Trim(limit);
+    for (auto it = pool.entries.begin(); it != pool.entries.end(); ++it)
+        if (MatchesPrepared(*it, source, settings))
+        {
+            auto field = it->field;
+            pool.entries.splice(pool.entries.begin(), pool.entries, it);
+            ++pool.stats.hits;
+            return field;
+        }
+    return nullptr;
+}
+void StorePreparedPSFs(IBitmapPtr source, const DeconvTransform::Settings& settings,
+    std::shared_ptr<const PSFCache> field, size_t limit)
+{
+    auto& pool = PSFPool();
+    std::lock_guard lock(pool.mutex);
+    ++pool.stats.builds;
+    pool.Trim(limit);
+    const size_t bytes = sizeof(PreparedPSFEntry) + 2 * sizeof(void*) + field->MemoryUsageBytes() + source->GetByteSize();
+    if (bytes > limit)
+        return; // Field can be processed but its source snapshot will not fit the reuse budget.
+    for (auto it = pool.entries.begin(); it != pool.entries.end(); ++it)
+        if (MatchesPrepared(*it, source, settings))
+            return; // A concurrent builder already published the same frame.
+    while (!pool.entries.empty() && pool.stats.bytes > limit - bytes)
+    {
+        pool.stats.bytes -= pool.entries.back().bytes;
+        pool.entries.pop_back();
+    }
+    const char* pixels = source->GetPlanarScanline(0);
+    pool.entries.push_front({source->GetWidth(), source->GetHeight(), source->GetPixelFormat(),
+        settings._thresholdPercents, settings._psfCovarianceStep, settings._minStarSize, settings._maxStarSize,
+        std::vector<char>(pixels, pixels + source->GetByteSize()), std::move(field), bytes});
+    pool.stats.bytes += bytes;
+}
+}
+
+PSFReuseCacheStats GetDeconvPSFReuseCacheStats()
+{
+    auto& pool = PSFPool();
+    std::lock_guard lock(pool.mutex);
+    auto stats = pool.stats;
+    stats.entries = pool.entries.size();
+    for (const auto& entry : pool.entries) stats.kernels += entry.field->KernelCount();
+    return stats;
+}
+void ClearDeconvPSFReuseCache()
+{
+    auto& pool = PSFPool();
+    std::lock_guard lock(pool.mutex);
+    pool.entries.clear();
+    pool.stats = {};
+}
 
 template<PixelFormat pixelFormat>
 class DeconvTransformImpl : public DeconvTransform
@@ -767,89 +885,14 @@ class DeconvTransformImpl : public DeconvTransform
         return pBitmap;
     }
 
-    static void ApplyH(
-        const FPImage& input,
-        FPImage& output,
-        int width,
-        int height,
-        const PSFCache& cache)
+    static void ApplyH(const FPImage& input, FPImage& output, int width, int height, const PSFCache& cache)
     {
-        output.assign(width * height * channelCount, 0.0);
-        Rect bounds(0, 0, width - 1, height - 1);
-
-        for ( int y = 0; y < height; ++y )
-        {
-            for ( int x = 0; x < width; ++x )
-            {
-                const PSF& psf = cache.GetPSF(y * width + x);
-
-                const int r = psf.size / 2;
-
-                for ( int py = 0; py < psf.size; ++py )
-                {
-                    for ( int px = 0; px < psf.size; ++px )
-                    {
-                        int xx = x + px - r;
-                        int yy = y + py - r;
-
-                        if ( !bounds.IsPointInside(Point(xx, yy)) )
-                            continue;
-
-                        for ( uint32_t c = 0; c < channelCount; ++c )
-                        {
-                            output[(yy * width + xx) * channelCount + c] +=
-                                input[(y * width + x) * channelCount + c] * psf(py, px);
-                        }
-                    }
-                }
-            }
-        }
+        detail::ApplyPSFForward<channelCount>(input, output, width, height, cache);
     }
 
-    static void ApplyHT(
-        const FPImage& input,
-        FPImage& output,
-        int width,
-        int height,
-        const PSFCache& cache)
+    static void ApplyHT(const FPImage& input, FPImage& output, int width, int height, const PSFCache& cache)
     {
-        output.assign(width * height * channelCount, 0.0);
-        Rect bounds(0, 0, width - 1, height-1);
-
-        for ( int y = 0; y < height; ++y )
-        {
-            for ( int x = 0; x < width; ++x )
-            {
-                const PSF& psf = cache.GetPSF(y * width + x);
-                const int r = psf.size / 2;
-
-                std::array<double, channelCount> sum = {};
-
-                for ( int py = 0; py < psf.size; ++py )
-                {
-                    for ( int px = 0; px < psf.size; ++px )
-                    {
-                        int xx = x + px - r;
-                        int yy = y + py - r;
-
-                        if ( !bounds.IsPointInside(Point(xx, yy)) )
-                            continue;
-
-                        for ( uint32_t c = 0; c < channelCount; ++c )
-                        { 
-                            sum[c] +=
-                                input[(yy * width + xx) * channelCount + c] *
-                                psf(py, px);
-                        }
-                    }
-                }
-
-                for ( uint32_t c = 0; c < channelCount; ++c )
-                {
-                    output[(y * width + x) * channelCount + c] = sum[c];
-                }
-            }
-        }
+        detail::ApplyPSFTranspose<channelCount>(input, output, width, height, cache);
     }
 
     static std::shared_ptr<Bitmap<pixelFormat>> LucyRichardson(std::shared_ptr<Bitmap<pixelFormat>> pObserved, const PSFCache& cache, int iterations, const std::array<double, 3>& background)
@@ -934,62 +977,69 @@ public:
 
         auto pSrcBitmap = std::static_pointer_cast<Bitmap<pixelFormat>>(_pSrcBitmap);
 
-        constexpr PixelFormat grayFormat = ConstructPixelFormat(PixelFormatTraits<pixelFormat>::bitsPerChannel, 1);
-        auto pGraySrcBitmap = std::static_pointer_cast<Bitmap<grayFormat>>(Converter::Convert(pSrcBitmap, grayFormat));
-
-        std::vector<Star> stars = FindStars(pGraySrcBitmap, _settings._thresholdPercents, _settings._minStarSize, _settings._maxStarSize);
-        FilterClippedStars(stars, width, height);
-
-
-        PositionToStarAndMomentsMap starMomentsMap;
-        FilterStarsWithInvalidMoments(stars, starMomentsMap);
-
-        FilterStarsTooFarFromMedian(stars, starMomentsMap);
-
-        if ( stars.empty() )
-            return;
-
-        PSFCache psfCache(width, height);
-
-        std::vector<Triangle> triangles;
-        std::vector<PointD> hullPoints;
-        bool triangulated = false;
-        if (stars.size() >= 3)
+        const size_t memoryLimit = size_t(_settings._psfMemoryLimitMB) * 1024 * 1024;
+        auto psfCache = FindPreparedPSFs(pSrcBitmap, _settings, memoryLimit);
+        if (!psfCache)
         {
-            try
-            {
-                TriangulateStars(stars, triangles, hullPoints);
-                triangulated = !triangles.empty();
-            }
-            catch (const std::runtime_error& error)
-            {
-                if (std::string(error.what()) != "not triangulation")
-                    throw;
-            }
-        }
-        if (triangulated)
-        {
-            std::vector<int> triangleIndices;
-            RasterizeTriangles(triangles, width, height, triangleIndices);
-            psfCache.Generate(triangles, hullPoints, triangleIndices, starMomentsMap, width, height);
-        }
-        else
-        {
-            // Sparse or collinear stars: use a global PSF from their mean covariance.
-            Star::MomentMatrix mean;
-            for (const auto& star : stars)
-            {
-                mean.xx += star.m.xx / stars.size();
-                mean.yy += star.m.yy / stars.size();
-                mean.xy += star.m.xy / stars.size();
-            }
-            const auto moments = CalculateStarMoments(mean);
-            if (!moments)
+            constexpr PixelFormat grayFormat = ConstructPixelFormat(PixelFormatTraits<pixelFormat>::bitsPerChannel, 1);
+            auto pGraySrcBitmap = std::static_pointer_cast<Bitmap<grayFormat>>(Converter::Convert(pSrcBitmap, grayFormat));
+
+            std::vector<Star> stars = FindStars(pGraySrcBitmap, _settings._thresholdPercents, _settings._minStarSize, _settings._maxStarSize);
+            FilterClippedStars(stars, width, height);
+
+
+            PositionToStarAndMomentsMap starMomentsMap;
+            FilterStarsWithInvalidMoments(stars, starMomentsMap);
+
+            FilterStarsTooFarFromMedian(stars, starMomentsMap);
+
+            if ( stars.empty() )
                 return;
-            psfCache.GenerateFromOneStar(stars.front(), *moments, width, height);
-        }
 
-        auto restored = LucyRichardson(pSrcBitmap, psfCache, _settings._iterations, _settings._background);
+            auto prepared = std::make_shared<PSFCache>(width, height, memoryLimit);
+
+            std::vector<Triangle> triangles;
+            std::vector<PointD> hullPoints;
+            bool triangulated = false;
+            if (stars.size() >= 3)
+            {
+                try
+                {
+                    TriangulateStars(stars, triangles, hullPoints);
+                    triangulated = !triangles.empty();
+                }
+                catch (const std::runtime_error& error)
+                {
+                    if (std::string(error.what()) != "not triangulation")
+                        throw;
+                }
+            }
+            if (triangulated)
+            {
+                std::vector<int> triangleIndices;
+                RasterizeTriangles(triangles, width, height, triangleIndices);
+                prepared->Generate(triangles, hullPoints, triangleIndices, starMomentsMap, width, height, _settings._psfCovarianceStep);
+            }
+            else
+            {
+                // Sparse or collinear stars: use a global PSF from their mean covariance.
+                Star::MomentMatrix mean;
+                for (const auto& star : stars)
+                {
+                    mean.xx += star.m.xx / stars.size();
+                    mean.yy += star.m.yy / stars.size();
+                    mean.xy += star.m.xy / stars.size();
+                }
+                const auto moments = CalculateStarMoments(mean);
+                if (!moments)
+                    return;
+                prepared->GenerateFromOneStar(*moments, width, height);
+            }
+
+            psfCache = prepared;
+            StorePreparedPSFs(pSrcBitmap, _settings, psfCache, memoryLimit);
+        }
+        auto restored = LucyRichardson(pSrcBitmap, *psfCache, _settings._iterations, _settings._background);
         for (uint32_t y = 0; y < height; ++y)
         {
             auto src = pSrcBitmap->GetScanline(y);
@@ -1007,7 +1057,9 @@ public:
         if (!std::isfinite(_settings._thresholdPercents) || _settings._thresholdPercents < 0.0 || _settings._thresholdPercents > 100.0
             || _settings._minStarSize <= 0 || _settings._maxStarSize < _settings._minStarSize
             || _settings._iterations < 0 || !std::isfinite(_settings._intensity)
-            || _settings._intensity < 0.0 || _settings._intensity > 1.0)
+            || _settings._intensity < 0.0 || _settings._intensity > 1.0
+            || !std::isfinite(_settings._psfCovarianceStep) || _settings._psfCovarianceStep <= 0.0
+            || _settings._psfCovarianceStep > 1.0 || _settings._psfMemoryLimitMB < 1 || _settings._psfMemoryLimitMB > 4096)
             throw std::invalid_argument("DeconvTransform: invalid settings");
         for (double background : _settings._background)
             if (!std::isfinite(background) || background < 0.0
@@ -1079,6 +1131,8 @@ DeconvTransform::Settings DeconvTransform::Interpolate(const Settings& a, const 
     result._maxStarSize = static_cast<int>(std::round(std::lerp(double(a._maxStarSize), double(b._maxStarSize), t)));
     result._iterations = static_cast<int>(std::round(std::lerp(double(a._iterations), double(b._iterations), t)));
     result._intensity = a._intensity + (b._intensity - a._intensity) * t;
+    result._psfCovarianceStep = std::lerp(a._psfCovarianceStep, b._psfCovarianceStep, t);
+    result._psfMemoryLimitMB = static_cast<int>(std::round(std::lerp(double(a._psfMemoryLimitMB), double(b._psfMemoryLimitMB), t)));
     for (size_t c = 0; c < result._background.size(); ++c)
         result._background[c] = std::lerp(a._background[c], b._background[c], t);
     return result;

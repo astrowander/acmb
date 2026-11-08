@@ -146,6 +146,7 @@
     <ClCompile Include="RegionalStacker.cpp" />
     <ClCompile Include="SelectSkyGroundWindow.cpp" />
     <ClCompile Include="CropWindow.cpp" />
+    <ClCompile Include="DeconvWindow.cpp" />
     <ClCompile Include="DeflickerWindow.cpp" />
     <ClCompile Include="FileDialog.cpp" />
     <ClCompile Include="FileListUser.cpp" />
@@ -192,6 +193,7 @@
     <ClInclude Include="RegionalSettingsUi.h" />
     <ClInclude Include="PipelineFrameGeometry.h" />
     <ClInclude Include="CropWindow.h" />
+    <ClInclude Include="DeconvWindow.h" />
     <ClInclude Include="CropPreviewInteraction.h" />
     <ClInclude Include="DeflickerWindow.h" />
     <ClInclude Include="FileDialog.h" />

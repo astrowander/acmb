@@ -61,6 +61,9 @@
     <ClCompile Include="CropWindow.cpp">
       <Filter>Resource Files\ToolWindows</Filter>
     </ClCompile>
+    <ClCompile Include="DeconvWindow.cpp">
+      <Filter>Resource Files\ToolWindows</Filter>
+    </ClCompile>
     <ClCompile Include="FlatFieldWindow.cpp">
       <Filter>Resource Files\ToolWindows</Filter>
     </ClCompile>
@@ -175,6 +178,9 @@
     <ClInclude Include="RegionalSettingsUi.h" />
     <ClInclude Include="PipelineFrameGeometry.h" />
     <ClInclude Include="CropWindow.h">
+      <Filter>Resource Files\ToolWindows</Filter>
+    </ClInclude>
+    <ClInclude Include="DeconvWindow.h">
       <Filter>Resource Files\ToolWindows</Filter>
     </ClInclude>
     <ClInclude Include="CropPreviewInteraction.h">

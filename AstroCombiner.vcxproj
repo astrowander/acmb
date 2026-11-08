@@ -89,6 +89,7 @@
     <ClInclude Include="Transforms\DebayerTransform.h" />
     <ClInclude Include="Transforms\DeconvTransform.h" />
     <ClInclude Include="Transforms\DeconvPSF.h" />
+    <ClInclude Include="Transforms\DeconvOperators.h" />
     <ClInclude Include="Transforms\DeflickerTransform.h" />
     <ClInclude Include="Transforms\HistogramBuilder.h" />
     <ClInclude Include="Transforms\LaplacianTransform.h" />
