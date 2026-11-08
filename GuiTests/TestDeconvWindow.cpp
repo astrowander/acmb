@@ -27,7 +27,7 @@ public:
         const std::string name = "Deconvolution";
         gui::Serialize(int(gui::GetSerializedStringSize(name) + sizeof(int) + sizeof(Settings)), stream);
         gui::Serialize(name, stream);
-        gui::Serialize(-0x44435634, stream);
+        gui::Serialize(-0x44435635, stream);
         gui::Serialize(settings, stream);
         if (!Deserialize(stream)) throw std::runtime_error("Cannot set test settings");
     }
@@ -129,6 +129,7 @@ DeconvTestWindow tool;
 tool.SetInput(source);
 DeconvTransform::Settings settings{17, 3, 35, 4, 0.25, {100, 200, 300}};
 settings._psfCovarianceStep = 0.125;
+settings._targetSigma = 1.7;
 tool.SetSettings(settings);
 EXPECT_TRUE(dynamic_cast<ISettingsInterpolationUser*>(static_cast<PipelineElementWindow*>(&tool)) == nullptr);
 std::stringstream stream(std::ios::in | std::ios::out | std::ios::binary);
@@ -141,6 +142,7 @@ restored.OnPreviewedFrameNumberChanged(10);
 const auto current = restored.GetCurrentSettings();
 EXPECT_TRUE(current._background == settings._background && current._intensity == settings._intensity);
 EXPECT_EQ(settings._psfCovarianceStep, current._psfCovarianceStep);
+EXPECT_EQ(settings._targetSigma, current._targetSigma);
 auto frame = MakeNativeFrame();
 const auto expected = DeconvTransform::ApplyTransform(frame.bitmap, settings);
 for (size_t index : {size_t(0), size_t(5), size_t(10)})
@@ -156,24 +158,39 @@ END_TEST
 
 BEGIN_TEST(PreviousKeyframesAreDiscarded)
 TestAppHost host;
-DeconvTransform::Settings current;
+struct PreCircularSettings
+{
+    double threshold = 10;
+    int minStarSize = 5, maxStarSize = 25, iterations = 8;
+    double intensity = 1;
+    std::array<double, 3> _background{};
+    double _psfCovarianceStep = 0.25;
+};
+PreCircularSettings current;
 current._psfCovarianceStep = 0.125;
 current._background = {123, 456, 789};
-DeconvTransform::Settings oldKeyframe;
+PreCircularSettings oldKeyframe;
 oldKeyframe._psfCovarianceStep = 0.9;
-const std::map<int, DeconvTransform::Settings> track{{0, oldKeyframe}, {10, oldKeyframe}};
+const std::map<int, PreCircularSettings> track{{0, oldKeyframe}, {10, oldKeyframe}};
 const std::string name = "Deconvolution";
-std::stringstream stream(std::ios::in | std::ios::out | std::ios::binary);
-gui::Serialize(int(gui::GetSerializedStringSize(name) + sizeof(int) + sizeof(current) + gui::GetSerializedStringSize(track)), stream);
-gui::Serialize(name, stream);
-gui::Serialize(-0x44435633, stream);
-gui::Serialize(current, stream);
-gui::Serialize(track, stream);
-DeconvTestWindow restored;
-EXPECT_TRUE(restored.Deserialize(stream));
-EXPECT_EQ(current._psfCovarianceStep, restored.GetCurrentSettings()._psfCovarianceStep);
-EXPECT_TRUE(current._background == restored.GetCurrentSettings()._background);
-EXPECT_EQ(std::streampos(stream.str().size()), stream.tellg());
+for (int version : {-0x44435633, -0x44435634})
+{
+    const bool hasKeyframes = version == -0x44435633;
+    std::stringstream stream(std::ios::in | std::ios::out | std::ios::binary);
+    const int size = int(gui::GetSerializedStringSize(name) + sizeof(int) + sizeof(current))
+        + (hasKeyframes ? gui::GetSerializedStringSize(track) : 0);
+    gui::Serialize(size, stream);
+    gui::Serialize(name, stream);
+    gui::Serialize(version, stream);
+    gui::Serialize(current, stream);
+    if (hasKeyframes) gui::Serialize(track, stream);
+    DeconvTestWindow restored;
+    EXPECT_TRUE(restored.Deserialize(stream));
+    EXPECT_EQ(current._psfCovarianceStep, restored.GetCurrentSettings()._psfCovarianceStep);
+    EXPECT_TRUE(current._background == restored.GetCurrentSettings()._background);
+    EXPECT_EQ(1.0, restored.GetCurrentSettings()._targetSigma);
+    EXPECT_EQ(std::streampos(stream.str().size()), stream.tellg());
+}
 END_TEST
 
 BEGIN_TEST(ToolIsRegisteredInCleanup)

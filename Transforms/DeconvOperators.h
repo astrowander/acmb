@@ -90,4 +90,50 @@ void ApplyPSFTranspose(const std::vector<double>& input, std::vector<double>& ou
             }
     });
 }
+// Half-sample reflection preserves both constant images and total flux, including
+// kernels wider than the image. The two separable passes use double precision.
+template<size_t Channels>
+void ReconvolveCircular(const std::vector<double>& input, std::vector<double>& output,
+    int width, int height, const std::vector<double>& weights, std::vector<double>& horizontal)
+{
+    horizontal.resize(input.size());
+    output.resize(input.size());
+    const int radius = int(weights.size() / 2);
+    const auto reflect = [](int coordinate, int extent)
+    {
+        const int period = 2 * extent;
+        coordinate %= period;
+        if (coordinate < 0) coordinate += period;
+        return coordinate < extent ? coordinate : period - 1 - coordinate;
+    };
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        const auto& source = pass == 0 ? input : horizontal;
+        auto& destination = pass == 0 ? horizontal : output;
+        tbb::parallel_for(0, height, [&](int y)
+        {
+            for (int x = 0; x < width; ++x)
+                for (size_t c = 0; c < Channels; ++c)
+                {
+                    double sum = 0;
+                    for (int k = 0; k < int(weights.size()); ++k)
+                    {
+                        const int sx = pass == 0 ? reflect(x + k - radius, width) : x;
+                        const int sy = pass == 0 ? y : reflect(y + k - radius, height);
+                        sum += source[(size_t(sy) * width + sx) * Channels + c] * weights[k];
+                    }
+                    destination[(size_t(y) * width + x) * Channels + c] = sum;
+                }
+        });
+    }
+}
+
+template<size_t Channels>
+void ReconvolveCircular(const std::vector<double>& input, std::vector<double>& output,
+    int width, int height, const std::vector<double>& weights)
+{
+    std::vector<double> scratch;
+    ReconvolveCircular<Channels>(input, output, width, height, weights, scratch);
+}
+
 }

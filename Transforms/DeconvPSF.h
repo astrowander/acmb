@@ -98,5 +98,9 @@ int CalcKernelSize(double sigma, double L);
 // Fits nonnegative discrete weights to unit mass, zero centroid and model covariance.
 // Throws domain_error if the supplied support cannot be matched by the fit.
 PSF MakePSF(int size, double L, double sigma, double theta);
+// Gaussian model with the same principal variances as the measured moments.
+// L retains the decomposition encoding: major variance = sigma^2 + L^2/12.
+int CalcEllipticalKernelSize(const StarMoments& moments);
+PSF MakeEllipticalPSF(int size, const StarMoments& moments);
 
 ACMB_NAMESPACE_END

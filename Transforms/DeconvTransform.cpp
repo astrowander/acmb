@@ -503,6 +503,37 @@ PSF MakePSF(int size, double L, double sigma, double theta)
     return psf;
 }
 
+int CalcEllipticalKernelSize(const StarMoments& moments)
+{
+    return CalcKernelSize(std::hypot(moments.sigma, moments.L / std::sqrt(12.0)), 0);
+}
+
+PSF MakeEllipticalPSF(int size, const StarMoments& moments)
+{
+    if (!std::isfinite(moments.theta) || !std::isfinite(moments.sigma) || moments.sigma <= 0
+        || !std::isfinite(moments.L) || moments.L < 0)
+        throw std::invalid_argument("Elliptical PSF: invalid moments");
+    if (size <= 0 || size % 2 == 0 || size > std::sqrt(double(std::numeric_limits<int>::max())))
+        throw std::invalid_argument("Elliptical PSF: invalid support");
+    const double major = std::hypot(moments.sigma, moments.L / std::sqrt(12.0));
+    const double c = std::cos(moments.theta), s = std::sin(moments.theta);
+    PSF psf;
+    psf.size = size;
+    psf.data.resize(size_t(size) * size);
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x)
+        {
+            const double dx = x - size / 2, dy = y - size / 2;
+            const double u = (c * dx + s * dy) / major;
+            const double v = (-s * dx + c * dy) / moments.sigma;
+            psf(y, x) = std::exp(-0.5 * (u * u + v * v));
+        }
+    const double variance = moments.sigma * moments.sigma;
+    const double excess = moments.L * moments.L / 12.0;
+    MatchDiscreteCovariance(psf, {variance + excess * c * c, variance + excess * s * s, excess * c * s});
+    return psf;
+}
+
 PSF MakeMotionPSF(int size, double L, double theta)
 {
     L = std::max(L, 0.0);
@@ -638,9 +669,9 @@ public:
     void GenerateFromOneStar(const StarMoments& moments, int width, int height)
     {
         Clear();
-        const int size = CalcKernelSize(moments.sigma, moments.L);
+        const int size = CalcEllipticalKernelSize(moments);
         CheckMemory(MemoryUsageBytes() + sizeof(PSF) + size_t(size) * size * sizeof(double));
-        _psfCache.push_back(MakePSF(size, moments.L, moments.sigma, moments.theta));
+        _psfCache.push_back(MakeEllipticalPSF(size, moments));
         _maxRadius = size / 2;
         std::fill(_psfIndices.begin(), _psfIndices.end(), 0);
         CheckMemory(MemoryUsageBytes());
@@ -708,7 +739,7 @@ public:
 
                 if ( psfIt == indices.end() )
                 {
-                    const int size = CalcKernelSize(moments.sigma, moments.L);
+                    const int size = CalcEllipticalKernelSize(moments);
                     const size_t bytes = sizeof(PSF) + size_t(size) * size * sizeof(double);
                     if (bytes > _memoryLimit - std::min(_memoryLimit, plannedBytes))
                         CheckMemory(plannedBytes + bytes);
@@ -737,7 +768,7 @@ public:
         {
             const auto& representative = representatives[i];
             const auto& m = representative.moments;
-            _psfCache[i] = MakePSF(representative.size, m.L, m.sigma, m.theta);
+            _psfCache[i] = MakeEllipticalPSF(representative.size, m);
         });
         CheckMemory(MemoryUsageBytes());
     }
@@ -906,7 +937,7 @@ class DeconvTransformImpl : public DeconvTransform
         detail::ApplyPSFTranspose<channelCount>(input, output, width, height, cache);
     }
 
-    static std::shared_ptr<Bitmap<pixelFormat>> LucyRichardson(std::shared_ptr<Bitmap<pixelFormat>> pObserved, const PSFCache& cache, int iterations, const std::array<double, 3>& background)
+    static std::shared_ptr<Bitmap<pixelFormat>> LucyRichardson(std::shared_ptr<Bitmap<pixelFormat>> pObserved, const PSFCache& cache, int iterations, const std::array<double, 3>& background, double targetSigma)
     {
         const int width = int(pObserved->GetWidth());
         const int height = int(pObserved->GetHeight());
@@ -965,7 +996,15 @@ class DeconvTransformImpl : public DeconvTransform
             }
         }
 
-        return ConvertFPImageToBitmap(estimate, width, height, bgValues);
+        // Reconstruct a finite circular star profile before quantization or clipping.
+        const auto target = MakePSF(CalcKernelSize(targetSigma, 0), 0, targetSigma, 0);
+        std::vector<double> weights(target.size, 0.0);
+        for (int y = 0; y < target.size; ++y)
+            for (int x = 0; x < target.size; ++x)
+                weights[x] += target(y, x);
+        // Reuse solver buffers instead of allocating two more full-size images.
+        detail::ReconvolveCircular<channelCount>(estimate, predicted, width, height, weights, correction);
+        return ConvertFPImageToBitmap(predicted, width, height, bgValues);
     }
 
 public:
@@ -1050,7 +1089,7 @@ public:
             psfCache = prepared;
             StorePreparedPSFs(pSrcBitmap, _settings, psfCache, memoryLimit);
         }
-        auto restored = LucyRichardson(pSrcBitmap, *psfCache, _settings._iterations, _settings._background);
+        auto restored = LucyRichardson(pSrcBitmap, *psfCache, _settings._iterations, _settings._background, _settings._targetSigma);
         for (uint32_t y = 0; y < height; ++y)
         {
             auto src = pSrcBitmap->GetScanline(y);
@@ -1070,7 +1109,8 @@ public:
             || _settings._iterations < 0 || !std::isfinite(_settings._intensity)
             || _settings._intensity < 0.0 || _settings._intensity > 1.0
             || !std::isfinite(_settings._psfCovarianceStep) || _settings._psfCovarianceStep <= 0.0
-            || _settings._psfCovarianceStep > 1.0)
+            || _settings._psfCovarianceStep > 1.0
+            || !std::isfinite(_settings._targetSigma) || _settings._targetSigma < 0.3 || _settings._targetSigma > 20.0)
             throw std::invalid_argument("DeconvTransform: invalid settings");
         for (double background : _settings._background)
             if (!std::isfinite(background) || background < 0.0
@@ -1143,6 +1183,7 @@ DeconvTransform::Settings DeconvTransform::Interpolate(const Settings& a, const 
     result._iterations = static_cast<int>(std::round(std::lerp(double(a._iterations), double(b._iterations), t)));
     result._intensity = a._intensity + (b._intensity - a._intensity) * t;
     result._psfCovarianceStep = std::lerp(a._psfCovarianceStep, b._psfCovarianceStep, t);
+    result._targetSigma = std::lerp(a._targetSigma, b._targetSigma, t);
     for (size_t c = 0; c < result._background.size(); ++c)
         result._background[c] = std::lerp(a._background[c], b._background[c], t);
     return result;

@@ -93,8 +93,7 @@ static bool CheckCovarianceRoundTrip(const Star::MomentMatrix& expected, double 
         std::cout << "No usable PSF parameters for covariance: " << expected.xx << ", " << expected.yy << ", " << expected.xy << std::endl;
         return false;
     }
-    const auto kernel = MakePSF(CalcKernelSize(parameters->sigma, parameters->L),
-                               parameters->L, parameters->sigma, parameters->theta);
+    const auto kernel = MakeEllipticalPSF(CalcEllipticalKernelSize(*parameters), *parameters);
     return CheckPSFCovariance(kernel, expected, tolerance);
 }
 
@@ -261,17 +260,19 @@ BEGIN_TEST(SettingsInterpolation)
 DeconvTransform::Settings a{10, 5, 25, 8, 0, {100, 200, 300}};
 DeconvTransform::Settings b{20, 9, 35, 12, 1, {300, 400, 500}};
 a._psfCovarianceStep = 0.01; b._psfCovarianceStep = 0.09;
+a._targetSigma = 1; b._targetSigma = 2;
 auto mid = DeconvTransform::Interpolate(a, b, 0.5);
 EXPECT_TRUE(mid._thresholdPercents == 15 && mid._minStarSize == 7 && mid._maxStarSize == 30 && mid._iterations == 10 && mid._intensity == 0.5);
 EXPECT_TRUE((mid._background == std::array<double, 3>{200, 300, 400}));
 EXPECT_NEAR(0.05, mid._psfCovarianceStep, 1e-12);
+EXPECT_EQ(1.5, mid._targetSigma);
 auto end = DeconvTransform::Interpolate(a, b, 1);
 EXPECT_TRUE(end._background == b._background);
 EXPECT_TRUE(end._thresholdPercents == b._thresholdPercents && end._minStarSize == b._minStarSize && end._maxStarSize == b._maxStarSize && end._iterations == b._iterations && end._intensity == b._intensity);
 END_TEST
 
 BEGIN_TEST(Validation)
-for (int field = 0; field < 12; ++field)
+for (int field = 0; field < 15; ++field)
 {
     auto invalid = [field]()
     {
@@ -290,6 +291,9 @@ for (int field = 0; field < 12; ++field)
         case 9: settings._psfCovarianceStep = 0; break;
         case 10: settings._psfCovarianceStep = std::numeric_limits<double>::quiet_NaN(); break;
         case 11: settings._psfCovarianceStep = 1.1; break;
+        case 12: settings._targetSigma = 0; break;
+        case 13: settings._targetSigma = 21; break;
+        case 14: settings._targetSigma = std::numeric_limits<double>::quiet_NaN(); break;
         }
         DeconvTransform::Create(PixelFormat::Gray16, settings);
     };
@@ -339,7 +343,8 @@ for (uint32_t y = 22; y <= 42; ++y)
     for (uint32_t x = 52; x <= 72; ++x)
     {
         double r2 = std::pow(double(x) - 62, 2) + std::pow(double(y) - 32, 2);
-        double truth = 1000 + 120 * std::exp(-r2 / 32.0);
+        // The restored scene is reconvolved with target variance 1.
+        double truth = 1000 + 120 * 16.0 / 17.0 * std::exp(-r2 / 34.0);
         observedError += std::pow(double(image->GetChannel(x, y, 0)) - truth, 2);
         restoredError += std::pow(double(result->GetChannel(x, y, 0)) - truth, 2);
     }
@@ -605,6 +610,136 @@ ClearDeconvPSFReuseCache();
 auto parallel = DeconvTransform::ApplyTransform(image, settings);
 EXPECT_TRUE(BitmapsAreEqual(serial, parallel));
 ClearDeconvPSFReuseCache();
+END_TEST
+
+BEGIN_TEST(EllipticalGaussianProfileAndCovariance)
+const auto covariance = ReferenceCovariance(1.5, 9, 0.4);
+const auto moments = CalculateStarMoments(covariance);
+EXPECT_TRUE(moments.has_value());
+if (moments)
+{
+    const auto psf = MakeEllipticalPSF(CalcEllipticalKernelSize(*moments), *moments);
+    EXPECT_TRUE(CheckPSFCovariance(psf, covariance, 1e-8));
+    const int center = psf.size / 2;
+    const double determinant = covariance.xx * covariance.yy - covariance.xy * covariance.xy;
+    for (int y = -3; y <= 3; ++y)
+        for (int x = -3; x <= 3; ++x)
+        {
+            const double expected = std::exp(-0.5 * (covariance.yy*x*x + covariance.xx*y*y - 2*covariance.xy*x*y) / determinant);
+            EXPECT_NEAR(expected, psf(center+y, center+x) / psf(center, center), 0.002);
+        }
+}
+END_TEST
+
+BEGIN_TEST(CircularReconvolutionPreservesFluxAtBoundaries)
+const auto psf = MakePSF(CalcKernelSize(1, 0), 0, 1, 0);
+std::vector<double> weights(psf.size, 0.0);
+for (int y = 0; y < psf.size; ++y)
+    for (int x = 0; x < psf.size; ++x)
+        weights[x] += psf(y, x);
+for (int width : {1, 2, 13})
+{
+    const int height = 3;
+    std::vector<double> input(size_t(width) * height * 3, 0), output;
+    input[0] = 1234; input[1] = 567; input[2] = 89;
+    detail::ReconvolveCircular<3>(input, output, width, height, weights);
+    for (int c = 0; c < 3; ++c)
+    {
+        double sum = 0;
+        for (size_t i = c; i < output.size(); i += 3) sum += output[i];
+        EXPECT_NEAR(input[c], sum, 1e-9);
+    }
+    std::fill(input.begin(), input.end(), 42.0);
+    detail::ReconvolveCircular<3>(input, output, width, height, weights);
+    for (double value : output) { EXPECT_NEAR(42.0, value, 1e-10); }
+}
+END_TEST
+
+BEGIN_TEST(CircularTargetHasRequestedCovariance)
+for (double sigma : {0.3, 1.0, 2.0})
+{
+    const auto psf = MakePSF(CalcKernelSize(sigma, 0), 0, sigma, 0);
+    std::vector<double> weights(psf.size, 0);
+    for (int y = 0; y < psf.size; ++y)
+        for (int x = 0; x < psf.size; ++x) weights[x] += psf(y,x);
+    constexpr int size = 41;
+    std::vector<double> impulse(size*size, 0), output;
+    impulse[(size/2)*size+size/2] = 1;
+    detail::ReconvolveCircular<1>(impulse, output, size, size, weights);
+    PSF measured;
+    measured.size = size;
+    measured.data = output;
+    EXPECT_TRUE(CheckPSFCovariance(measured, {sigma*sigma, sigma*sigma, 0}, 1e-8));
+}
+END_TEST
+
+BEGIN_TEST(TargetWidthReusesMeasuredPSFs)
+ClearDeconvPSFReuseCache();
+auto image = MakeDeconvImage(1);
+DeconvTransform::Settings settings;
+settings._background[0] = 1000;
+const auto narrow = DeconvTransform::ApplyTransform(image, settings);
+const auto before = GetDeconvPSFReuseCacheStats();
+settings._targetSigma = 2;
+const auto wide = DeconvTransform::ApplyTransform(image, settings);
+const auto after = GetDeconvPSFReuseCacheStats();
+EXPECT_EQ(before.builds, after.builds);
+EXPECT_EQ(before.hits + 1, after.hits);
+EXPECT_TRUE(!BitmapsAreEqual(narrow, wide));
+EXPECT_TRUE(wide->GetChannel(20,32,0) < narrow->GetChannel(20,32,0));
+ClearDeconvPSFReuseCache();
+END_TEST
+
+BEGIN_TEST(EllipticalStarsMoveTowardCircularTarget)
+for (double angle : {0.0, 0.45, 1.1, 1.5707963267948966})
+    for (double offset : {0.0, 0.35})
+    {
+        auto image = IBitmap::Create(96, 96, PixelFormat::Gray16);
+        const double cx = 48 + offset, cy = 48 - offset;
+        const double c = std::cos(angle), s = std::sin(angle);
+        for (uint32_t y = 0; y < 96; ++y)
+            for (uint32_t x = 0; x < 96; ++x)
+            {
+                const double dx = x-cx, dy = y-cy;
+                const double u = c*dx+s*dy, v = -s*dx+c*dy;
+                image->SetChannel(x, y, 0, uint32_t(1000 + 6000*std::exp(-0.5*(u*u/9+v*v/2.25)) + 0.5));
+            }
+        DeconvTransform::Settings settings;
+        settings._iterations = 100;
+        settings._background[0] = 1000;
+        settings._targetSigma = 1;
+        settings._psfCovarianceStep = 0.001;
+        const auto result = DeconvTransform::ApplyTransform(image, settings);
+        double flux = 0, originalFlux = 0, mx = 0, my = 0;
+        for (int y = 36; y <= 60; ++y)
+            for (int x = 36; x <= 60; ++x)
+            {
+                const double value = std::max(0.0, double(result->GetChannel(x,y,0))-1000);
+                originalFlux += double(image->GetChannel(x,y,0))-1000;
+                flux += value; mx += x*value; my += y*value;
+            }
+        mx /= flux; my /= flux;
+        Star::MomentMatrix measured;
+        for (int y = 36; y <= 60; ++y)
+            for (int x = 36; x <= 60; ++x)
+            {
+                const double value = std::max(0.0, double(result->GetChannel(x,y,0))-1000) / flux;
+                measured.xx += value*(x-mx)*(x-mx);
+                measured.yy += value*(y-my)*(y-my);
+                measured.xy += value*(x-mx)*(y-my);
+            }
+        const double trace = measured.xx + measured.yy;
+        const double difference = std::hypot(measured.xx-measured.yy, 2*measured.xy);
+        const double axisRatio = std::sqrt((trace-difference)/(trace+difference));
+        std::cout << "Angle " << angle << " offset " << offset << " ratio " << axisRatio << " variance " << trace/2 << " flux ratio " << flux/originalFlux << std::endl;
+        // Finite RL iterations retain some latent source width. The input axis
+        // ratio is 0.5; reconstruction must substantially reduce elongation.
+        EXPECT_TRUE(axisRatio > 0.75);
+        EXPECT_TRUE(trace/2 >= 1.0 && trace/2 < 2.2);
+        EXPECT_NEAR(1.0, flux/originalFlux, 0.05);
+        EXPECT_NEAR(cx, mx, 0.08);
+        EXPECT_NEAR(cy, my, 0.08);
+    }
 END_TEST
 
 BEGIN_TEST(FixedPSFMemoryCapRejectsBeforeAllocation)

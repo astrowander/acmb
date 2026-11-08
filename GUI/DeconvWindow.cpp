@@ -9,9 +9,22 @@ ACMB_GUI_NAMESPACE_BEGIN
 
 namespace
 {
-    constexpr int settingsVersion = -0x44435634;
+    constexpr int settingsVersion = -0x44435635;
+    constexpr int globalSettingsVersion = -0x44435634;
     constexpr int keyframedSettingsVersion = -0x44435633;
     constexpr int previousSettingsVersion = -0x44435632;
+    struct PreCircularSettings
+    {
+        double threshold;
+        int minStarSize, maxStarSize, iterations;
+        double intensity;
+        std::array<double, 3> background;
+        double step;
+        DeconvTransform::Settings Upgrade() const
+        {
+            return {threshold, minStarSize, maxStarSize, iterations, intensity, background, step, 1.0};
+        }
+    };
     struct LegacyDeconvSettings
     {
         double threshold;
@@ -64,7 +77,8 @@ void DeconvWindow::DrawPipelineElementControls()
         if (UI::DragFloat(label, &displayed, speed, min, max, help, this))
             value = displayed;
     };
-    dragDouble("Intensity", _settings._intensity, 0.01f, 0, 1, "Blend between the original image and restored detail");
+    dragDouble("Intensity", _settings._intensity, 0.01f, 0, 1, "Blend with the original image; use 1 for full shape correction");
+    dragDouble("Target star sigma (px)", _settings._targetSigma, 0.05f, 0.1f, 20, "Circular output star width in original pixels; FWHM is 2.355 times sigma");
     UI::DragInt("Iterations", &_settings._iterations, 1, 0, 100, "Restoration iterations; zero preserves the input", this);
     dragDouble("Star threshold (%)", _settings._thresholdPercents, 0.1f, 0, 100, "Detection threshold above the image median");
     UI::DragInt("Minimum star size", &_settings._minStarSize, 1, 1, _settings._maxStarSize, "Minimum detected star width and height in original pixels", this);
@@ -207,12 +221,17 @@ bool DeconvWindow::Deserialize(std::istream& in)
     std::lock_guard lock(_settingsMutex);
     if (!PipelineElementWindow::Deserialize(in) || _remainingBytes < int(sizeof(int))) return false;
     const int version = gui::Deserialize<int>(in, _remainingBytes);
-    if (version == settingsVersion || version == keyframedSettingsVersion)
+    if (version == settingsVersion)
     {
         if (_remainingBytes < int(sizeof(Settings))) return false;
         _settings = gui::Deserialize<Settings>(in, _remainingBytes);
+    }
+    else if (version == globalSettingsVersion || version == keyframedSettingsVersion)
+    {
+        if (_remainingBytes < int(sizeof(PreCircularSettings))) return false;
+        _settings = gui::Deserialize<PreCircularSettings>(in, _remainingBytes).Upgrade();
         if (version == keyframedSettingsVersion)
-            gui::Deserialize<std::map<int, Settings>>(in, _remainingBytes); // Discard old keyframes.
+            gui::Deserialize<std::map<int, PreCircularSettings>>(in, _remainingBytes);
     }
     else if (version == previousSettingsVersion)
     {

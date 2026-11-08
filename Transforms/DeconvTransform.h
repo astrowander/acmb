@@ -25,6 +25,8 @@ public:
         std::array<double, 3> _background = {};
         // Maximum covariance-component difference between models sharing a PSF (pixel^2).
         double _psfCovarianceStep = 0.25;
+        // Standard deviation of the circular output PSF, in original pixels.
+        double _targetSigma = 1.0;
     };
 
 protected:
