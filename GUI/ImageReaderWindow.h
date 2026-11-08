@@ -10,11 +10,13 @@ ACMB_GUI_NAMESPACE_BEGIN
 
 class ImageReaderWindow : public PipelineElementWindow, public FileListUser
 {
-    virtual Expected<IBitmapPtr, std::string> RunTask( size_t i ) override;
+    void DrawElementAuxiliaryUi() override { FileListUser::DrawDialogs(); }
+    virtual Expected<PipelineFrame, std::string> RunTask( size_t i ) override;
     virtual IBitmapPtr ProcessBitmapFromPrimaryInput( IBitmapPtr, size_t ) override { return nullptr; }
 
-    virtual Expected<IBitmapPtr, std::string> GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) override;
+    virtual Expected<PipelineFrame, std::string> GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) override;
     virtual Expected<Size, std::string> GetBitmapSize() override;
+    Expected<ImageParams, std::string> GetImageParams() override { return GetFrameParams(_currentFrameIdx); }
 
     virtual void OnSelectedFrameChanged(int idx) override;
 

@@ -1,5 +1,7 @@
 #include "MedianBlurWindow.h"
 #include "Serializer.h"
+#include "RegionalSettingsUi.h"
+#include "RegionalProcessing.h"
 #include "MainWindow.h"
 #include "ImGuiHelpers.h"
 
@@ -15,50 +17,83 @@ MedianBlurWindow::MedianBlurWindow(  )
 
 void MedianBlurWindow::DrawPipelineElementControls()
 {
-    UI::DragInt( "Radius", &_radius, 1.0f, 1, 100, "Radius of the median blur", this );
+    std::lock_guard lock(_settingsMutex);
+    const bool hasMask = HasInputSkyGroundMask();
+    if (hasMask && !_hasGroundSettings) { _groundRadius = _radius; _hasGroundSettings = true; }
+    DrawRegionalSettings(hasMask, _editingGround, [&](bool ground) {
+        UI::DragInt("Radius", ground ? &_groundRadius : &_radius, 1, 1, 100, "Radius of the median blur", this);
+    });
 }
 
-Expected<IBitmapPtr, std::string> MedianBlurWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+PipelineFrame MedianBlurWindow::ApplyRegionalSettings(PipelineFrame source, float scale)
 {
-    auto pInputBitmapOrErr = GetInputPreview(true, fullSize, isCanceled);
-    if ( !pInputBitmapOrErr )
-        return unexpected(pInputBitmapOrErr.error());
-
-    const Size previewSize = Size { int( (*pInputBitmapOrErr)->GetWidth() ), int( (*pInputBitmapOrErr)->GetHeight() ) };
-    const Size originalSize = GetBitmapSize().value_or(previewSize);
-
-    const float scaleFactor = std::min(float(previewSize.width) / originalSize.width, float(previewSize.height) / originalSize.height);
-    const int scaledRadius = int(_radius * scaleFactor + 0.5f);
-
-    auto pInputBitmap = pInputBitmapOrErr.value();
-    return MedianBlurTransform::MedianBlur( pInputBitmap, 2 * scaledRadius + 1 );
+    source.Validate();
+    int skyRadius, groundRadius;
+    { std::lock_guard lock(_settingsMutex);
+        skyRadius = int(_radius * scale + 0.5f);
+        groundRadius = int((_hasGroundSettings ? _groundRadius : _radius) * scale + 0.5f);
+    }
+    if (source.bitmap->GetPixelFormat() == PixelFormat::Bayer16) {
+        const auto camera = source.bitmap->GetCameraSettings();
+        source.bitmap = DebayerTransform::Debayer(source.bitmap, camera);
+        source.bitmap->SetCameraSettings(camera);
+    }
+    if (!source.skyMask)
+        return source.WithBitmap(MedianBlurTransform::MedianBlur(source.bitmap, 2*skyRadius+1));
+    auto sky = MedianBlurRegion(source.bitmap, source.skyMask, skyRadius, false);
+    auto ground = MedianBlurRegion(source.bitmap, source.skyMask, groundRadius, true);
+    return source.WithBitmap(BlendRegionalResults(sky,ground,source.skyMask));
 }
 
-IBitmapPtr MedianBlurWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t )
+Expected<PipelineFrame, std::string> MedianBlurWindow::GeneratePreviewFrame(bool, bool fullSize,
+    std::function<bool()> isCanceled)
 {
-    if ( pSource->GetPixelFormat() == PixelFormat::Bayer16 )
-        pSource = DebayerTransform::Debayer(pSource, pSource->GetCameraSettings());
+    auto input = GetInputPreviewFrame(true,fullSize,isCanceled);
+    if (!input) return unexpected(input.error());
+    const Size preview{int(input->bitmap->GetWidth()),int(input->bitmap->GetHeight())};
+    const Size original = GetBitmapSize().value_or(preview);
+    const float scale = std::min(float(preview.width)/original.width,float(preview.height)/original.height);
+    return ApplyRegionalSettings(*input,scale);
+}
 
-    return MedianBlurTransform::MedianBlur(pSource, 2 * _radius + 1 );
+PipelineFrame MedianBlurWindow::ProcessFrameFromPrimaryInput(PipelineFrame source, size_t)
+{
+    return ApplyRegionalSettings(source,1);
+}
+
+IBitmapPtr MedianBlurWindow::ProcessBitmapFromPrimaryInput(IBitmapPtr source, size_t frameIndex)
+{
+    return ProcessFrameFromPrimaryInput({source,nullptr},frameIndex).bitmap;
 }
 
 void MedianBlurWindow::Serialize( std::ostream& out ) const
 {
+    std::lock_guard lock(_settingsMutex);
     PipelineElementWindow::Serialize( out );
     gui::Serialize( _radius, out );
+    gui::Serialize(_hasGroundSettings, out);
+    gui::Serialize(_groundRadius, out);
 }
 
 bool MedianBlurWindow::Deserialize( std::istream& in )
 {
+    std::lock_guard lock(_settingsMutex);
     if ( !PipelineElementWindow::Deserialize( in ) ) return false;
     _radius = gui::Deserialize<int>( in, _remainingBytes );
+    _groundRadius = _radius;
+    _hasGroundSettings = false;
+    if (_remainingBytes > 0) {
+        _hasGroundSettings = gui::Deserialize<bool>(in, _remainingBytes);
+        _groundRadius = gui::Deserialize<int>(in, _remainingBytes);
+    }
     return true;
 }
 
 int MedianBlurWindow::GetSerializedStringSize() const
 {
+    std::lock_guard lock(_settingsMutex);
     return PipelineElementWindow::GetSerializedStringSize()
-        + gui::GetSerializedStringSize( _radius );
+        + gui::GetSerializedStringSize( _radius ) + sizeof(bool) + sizeof(int);
 }
 
 REGISTER_TOOLS_ITEM( MedianBlurWindow );

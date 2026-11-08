@@ -3,11 +3,15 @@
 #include "MainWindow.h"
 #include "ImGuiHelpers.h"
 #include "SettingsInterpolationUser.h"
+#include "ScrollablePanels.h"
+#include "StepPresentation.h"
+#include "FileDialog.h"
 
 #include "./../Registrator/stacker.h"
 #include "./../Cuda/CudaInfo.h"
 #include "./../Cuda/CudaStacker.h"
 #include "./../Transforms/ResizeTransform.h"
+#include "./../Transforms/converter.h"
 
 #include "imgui/imgui_internal.h"
 
@@ -16,19 +20,68 @@
 static int uniqueId = 0;
 ACMB_GUI_NAMESPACE_BEGIN
 
+namespace
+{
+    PreviewFrameCache<PipelineFrame> previewFrameCache{size_t(512) * 1024 * 1024};
+}
+
+Expected<PipelineFrame, std::string> PipelineElementWindow::GetCachedPreviewFrame(
+    bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+{
+    const auto generation = _cacheGeneration.load();
+    const auto region = fullSize ? RectF{} : MainWindow::GetInstance().GetImageRegionAvail();
+    const PreviewCacheKey key{GetPreviewedFrameNumber(), int(region.width), int(region.height),
+        forNextElement, fullSize};
+    if ((isCanceled && isCanceled()) || !generation->valid.load())
+        return unexpected("Preview generation cancelled");
+    if (auto cached = previewFrameCache.Find(generation, key))
+        return cached->CloneImage();
+    auto result = GeneratePreviewFrame(forNextElement, fullSize, isCanceled);
+    if (!result) return unexpected(result.error());
+    if ((isCanceled && isCanceled()) || !generation->valid.load())
+        return unexpected("Preview generation cancelled");
+    result->Validate();
+    const size_t bytes = (result->bitmap ? size_t(result->bitmap->GetByteSize()) : 0) +
+        (result->skyMask ? size_t(result->skyMask->GetByteSize()) : 0);
+    previewFrameCache.Store(generation, key, std::make_shared<const PipelineFrame>(*result), bytes);
+    // Tools may modify inputs in place. Never expose cached image pixels.
+    return result->CloneImage();
+}
+
 PipelineElementWindow::PipelineElementWindow(const std::string& name)
     : Window( name + "##C" + std::to_string(uniqueId++), { cElementWidth, cElementHeight } )
-    , _itemWidth( cElementWidth - ImGui::GetStyle().WindowPadding.x * cMenuScaling )
 {
 }
 
-Expected<IBitmapPtr, std::string> PipelineElementWindow::RunTaskAndReportProgress( size_t i )
+Expected<IBitmapPtr, std::string> PipelineElementWindow::RunTaskAndReportProgress(size_t i)
 {
-    Expected<IBitmapPtr, std::string> res;
+    auto result = RunFrameAndReportProgress(i);
+    if (!result) return unexpected(result.error());
+    return result->bitmap;
+}
+
+Expected<IBitmapPtr, std::string> PipelineElementWindow::GeneratePreviewBitmap(bool forNextElement,
+    bool fullSize, std::function<bool()> isCanceled)
+{
+    auto result = GetCachedPreviewFrame(forNextElement, fullSize, isCanceled);
+    if (!result) return unexpected(result.error());
+    return forNextElement ? result->bitmap : GetPreviewDisplayBitmap(*result);
+}
+
+PipelineFrame PipelineElementWindow::ProcessFrameFromPrimaryInput(PipelineFrame source, size_t taskNumber)
+{
+    source.Validate();
+    return source.WithBitmap(ProcessBitmapFromPrimaryInput(source.bitmap, taskNumber));
+}
+
+Expected<PipelineFrame, std::string> PipelineElementWindow::RunFrameAndReportProgress( size_t i )
+{
+    Expected<PipelineFrame, std::string> res;
     try
     {
         res = RunTask( i );
-        if ( !MainWindow::GetInstance().IsInterfaceLocked() )
+        if (res) res->Validate();
+        if ( MainWindow::GetInstance().IsProcessingCancelled() )
             throw std::runtime_error( "Processing was interrupted" );
     }
     catch ( std::exception& e )
@@ -41,7 +94,7 @@ Expected<IBitmapPtr, std::string> PipelineElementWindow::RunTaskAndReportProgres
     return res;
 }
 
-Expected<IBitmapPtr, std::string> PipelineElementWindow::RunTask( size_t i )
+Expected<PipelineFrame, std::string> PipelineElementWindow::RunTask( size_t i )
 {
     const auto pPrimaryInput = GetInput();
     if ( !pPrimaryInput )
@@ -51,13 +104,13 @@ Expected<IBitmapPtr, std::string> PipelineElementWindow::RunTask( size_t i )
     if ( primaryInputTaskCount == 0 )
         return unexpected( "No input frames for the'" + _name + "' element" );
 
-    const auto taskRes = pPrimaryInput->RunTaskAndReportProgress( i );
+    const auto taskRes = pPrimaryInput->RunFrameAndReportProgress( i );
     if ( !taskRes.has_value() )
         return unexpected( taskRes.error() );
 
     try
     {
-        auto res = ProcessBitmapFromPrimaryInput( taskRes.value(), i );
+        auto res = ProcessFrameFromPrimaryInput( taskRes.value(), i );
         if ( !_error.empty() )
             return unexpected( _error );
 
@@ -70,17 +123,17 @@ Expected<IBitmapPtr, std::string> PipelineElementWindow::RunTask( size_t i )
 
 }
 
-Expected<IBitmapPtr, std::string> PipelineElementWindow::GetInputPreview(bool forNextElement, bool fullSize, std::function<bool()> isCanceled) const
+Expected<PipelineFrame, std::string> PipelineElementWindow::GetInputPreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled) const
 {
     auto pInput = GetInput();
     if ( !pInput )
         return unexpected("Primary input of the '" + _name + "' element is not set");
 
-    auto pInputBitmapOrErr = pInput->GeneratePreviewBitmap(forNextElement, fullSize, isCanceled);
+    auto pInputBitmapOrErr = pInput->GetCachedPreviewFrame(forNextElement, fullSize, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 
-    return pInputBitmapOrErr.value()->Clone();
+    return *pInputBitmapOrErr;
 }
 
 std::shared_ptr<PipelineElementWindow>  PipelineElementWindow::GetInput() const
@@ -90,6 +143,7 @@ std::shared_ptr<PipelineElementWindow>  PipelineElementWindow::GetInput() const
 
 void PipelineElementWindow::SetInput( std::shared_ptr<PipelineElementWindow> pLeftInput )
 {
+    ResetPreview(PropagationDir::Forward);
     _input = pLeftInput;
     OnInputChanged();
 }
@@ -204,24 +258,45 @@ int PipelineElementWindow::GetElementsCount() const
 
 void PipelineElementWindow::DrawDialog()
 {
-    const auto taskCount = GetTaskCount();
-    ImGui::ProgressBar(taskCount > 0 ? (float(_completedTaskCount) + _taskReadiness) / float(taskCount) : 0.0f, { _itemWidth, 0 });
+    DrawSettings();
+}
 
-    ImGui::PushItemWidth( 50.0f * cMenuScaling );
-    DrawPipelineElementControls();
-    ImGui::PopItemWidth();
+float PipelineElementWindow::GetProgress()
+{
+    const auto tasks = GetTaskCount();
+    return tasks > 0 ? (float(_completedTaskCount) + _taskReadiness) / float(tasks) : 0;
+}
 
-    auto& mainWindow = MainWindow::GetInstance();
-    if ( !mainWindow.IsInterfaceLocked() && ImGui::IsMouseClicked( ImGuiMouseButton_Right ) )
-    {
-        auto mousePos = ImGui::GetMousePos();
-        const auto windowPos = ImGui::GetWindowPos();
-        mousePos.x -= windowPos.x;
-        mousePos.y -= windowPos.y;
-    }
+void PipelineElementWindow::DrawCompactCard(ImVec2 size)
+{
+    const auto tasks = GetTaskCount();
+    const char* status = _showError ? "Error" :
+        tasks > 0 && _completedTaskCount >= tasks ? "Complete" :
+        _completedTaskCount > 0 || _taskReadiness > 0 ? "Processing" : "Ready";
+    RenderCompactStepCard(this, _name.c_str(), size, status);
+}
 
-    if ( _showError )
-        UI::ShowModalMessage( { _error }, UI::ModalMessageType::Error, _showError );    
+void PipelineElementWindow::DrawSettings(const std::function<void()>& extraControls)
+{
+    RenderStepSettings(this, _name.c_str(), MainWindow::GetInstance().IsInterfaceLocked(),
+        [&](float width) {
+            _itemWidth = width;
+            UI::SettingsParentScope parent(this);
+            DrawPipelineElementControls();
+            if (extraControls)
+                extraControls();
+        });
+}
+
+void PipelineElementWindow::DrawAuxiliaryUi()
+{
+    ImGui::PushID(this);
+    DrawElementAuxiliaryUi();
+    if (_showError && !FileDialog::Instance().IsOpened() &&
+        (!ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel) ||
+        ImGui::IsPopupOpen(" Error##modal")))
+        UI::ShowModalMessage({_error}, UI::ModalMessageType::Error, _showError);
+    ImGui::PopID();
 }
 
 void PipelineElementWindow::Serialize( std::ostream& out ) const
@@ -256,18 +331,22 @@ std::string PipelineElementWindow::GetTaskName(size_t taskNumber) const
 
 std::string PipelineElementWindow::GeneratePreviewBitmapAsync(bool forNextElement, bool fullSize)
 {
-    if ( !_pPreviewBitmap.load(std::memory_order_acquire) )
+    if ( !GetPreviewData() )
     {
         _previewWorkers.emplace_back();
         auto self = std::static_pointer_cast<PipelineElementWindow>(shared_from_this());
-        _previewWorkers.back().Start( [self, forNextElement, fullSize]( std::function<bool(std::optional<float>)> reportProgress )
+        auto publication = _previewState;
+        // Read UI geometry on the UI thread, before starting the worker.
+        const auto region = MainWindow::GetInstance().GetImageRegionAvail();
+        const Size previewSize{int(region.width), int(region.height)};
+        _previewWorkers.back().Start( [self, publication, previewSize, forNextElement, fullSize]( std::function<bool(std::optional<float>)> reportProgress )
         {
             auto isCanceled = [reportProgress]() -> bool
             {
                 return !reportProgress(std::nullopt);
             };
 
-            auto pPreviewOrErr = self->GeneratePreviewBitmap(forNextElement, fullSize, isCanceled);
+            auto pPreviewOrErr = self->GetCachedPreviewFrame(forNextElement, fullSize, isCanceled);
             if ( !pPreviewOrErr.has_value())
             {
                 return pPreviewOrErr.error();
@@ -275,7 +354,7 @@ std::string PipelineElementWindow::GeneratePreviewBitmapAsync(bool forNextElemen
             if ( !reportProgress(0.5f) )
                 return std::string( "Preview generation cancelled") ;
 
-            auto targetSizeOrErr = fullSize ? self->GetBitmapSize() : Size{ int(MainWindow::GetInstance().GetImageRegionAvail().width), int(MainWindow::GetInstance().GetImageRegionAvail().height) };
+            auto targetSizeOrErr = fullSize ? self->GetBitmapSize() : previewSize;
             if ( !targetSizeOrErr )
             {
                 // Handle error
@@ -286,7 +365,7 @@ std::string PipelineElementWindow::GeneratePreviewBitmapAsync(bool forNextElemen
                 return std::string("Preview generation cancelled");
 
             const auto targetSize = targetSizeOrErr.value();
-            auto pPreview = pPreviewOrErr.value();
+            auto pPreview = forNextElement ? pPreviewOrErr->bitmap : self->GetPreviewDisplayBitmap(*pPreviewOrErr);
             if ( !pPreview)
                 return std::string("Preview bitmap is null");
 
@@ -304,11 +383,20 @@ std::string PipelineElementWindow::GeneratePreviewBitmapAsync(bool forNextElemen
                 pResizedPreview = pPreview;
             }
             
-            if ( !reportProgress(1.0f) )
+            if ( !reportProgress(0.8f) )
                 return std::string("Preview generation cancelled");
 
-            self->_pPreviewBitmap.store(pResizedPreview, std::memory_order_release);
-            self->_needToUpdatePreview = true;
+            auto result = std::make_shared<PreviewData>();
+            result->grayscale = GetColorSpace(pResizedPreview->GetPixelFormat()) == ColorSpace::Gray;
+            result->displayBitmap = Converter::Convert(pResizedPreview, PixelFormat::RGBA32);
+            if (!reportProgress(0.9f))
+                return std::string("Preview generation cancelled");
+            const auto& display = result->displayBitmap;
+            result->histogram = BuildPreviewHistogram(display->GetWidth(), display->GetHeight(),
+                [&](uint32_t y) { return reinterpret_cast<const uint8_t*>(display->GetPlanarScanline(y)); }, 4);
+            if (!reportProgress(1.0f))
+                return std::string("Preview generation cancelled");
+            publication->data.store(std::move(result), std::memory_order_release);
             return std::string{};
         });
 
@@ -320,7 +408,7 @@ std::string PipelineElementWindow::GeneratePreviewBitmapAsync(bool forNextElemen
 
 Expected<std::shared_ptr<Texture>, std::string> PipelineElementWindow::GetPreviewTexture()
 {
-    if ( auto pPreviewBitmap = _pPreviewBitmap.load(std::memory_order_acquire); !pPreviewBitmap )
+    if ( auto preview = GetPreviewData(); !preview )
     {
         for ( auto it = _previewWorkers.begin(); it != _previewWorkers.end(); )
         {
@@ -344,10 +432,10 @@ Expected<std::shared_ptr<Texture>, std::string> PipelineElementWindow::GetPrevie
             }
         }       
     }
-    else if ( _needToUpdatePreview )
+    else if ( _uploadedPreview != preview )
     {
-        _pPreviewTexture = std::make_unique<Texture>(pPreviewBitmap);
-        _needToUpdatePreview = false;
+        _pPreviewTexture = std::make_shared<Texture>(preview->displayBitmap);
+        _uploadedPreview = preview;
     }
 
     return _pPreviewTexture;
@@ -355,12 +443,10 @@ Expected<std::shared_ptr<Texture>, std::string> PipelineElementWindow::GetPrevie
 
 void PipelineElementWindow::ResetPreview( PropagationDir dir )
 {
-    // Cancel all preview workers so they stop as soon as possible
-    //for ( auto& worker : _previewWorkers )
-      //  worker.Cancel();
-
-    _pPreviewBitmap.store(nullptr);
-    //_pPreviewTexture.reset();
+    for (auto& worker : _previewWorkers)
+        worker.Cancel();
+    _previewState = std::make_shared<PreviewState>();
+    previewFrameCache.Invalidate(_cacheGeneration.exchange(std::make_shared<PreviewCacheGeneration>()));
 
     if ( int(dir) & int(PropagationDir::Forward) )
     {
@@ -382,6 +468,20 @@ Expected<Size, std::string> PipelineElementWindow::GetBitmapSize()
         return unexpected( "no primary input element" );
 
     return pPrimaryInput->GetBitmapSize();
+}
+
+Expected<ImageParams, std::string> PipelineElementWindow::GetImageParams()
+{
+    auto input = GetInput();
+    if (!input)
+        return unexpected("no primary input element");
+    auto params = input->GetImageParams();
+    if (!params)
+        return unexpected(params.error());
+    auto size = GetBitmapSize();
+    if (!size)
+        return unexpected(size.error());
+    return ImageParams(size->width, size->height, GetOutputPixelFormat(params->GetPixelFormat()));
 }
 
 void PipelineElementWindow::OnPreviewedFrameNumberChanged(int val)

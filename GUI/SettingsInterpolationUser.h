@@ -2,6 +2,8 @@
 #include "ImGuiHelpers.h"
 #include "PipelineElementWindow.h"
 #include "Serializer.h"
+#include <vector>
+#include <mutex>
 
 ACMB_GUI_NAMESPACE_BEGIN
 
@@ -9,8 +11,9 @@ class ISettingsInterpolationUser
 {
 public:
     virtual ~ISettingsInterpolationUser() = default;
-    virtual void DrawFrameCounter() = 0;
+    virtual void DrawFrameCounter(float availableWidth) = 0;
     virtual void CutExtraKeyframes(int maxFrame) = 0;
+    virtual std::vector<int> GetKeyframeNumbers() const = 0;
 };
 
 template<typename TransformType>
@@ -20,19 +23,49 @@ public:
     using Transform = TransformType;
     using Settings = typename TransformType::Settings;
 
+    std::vector<int> GetKeyframeNumbers() const override
+    {
+        std::lock_guard lock(_trackMutex);
+        std::vector<int> frames;
+        frames.reserve(ActiveSettings().size());
+        for (const auto& entry : ActiveSettings())
+            frames.push_back(entry.first);
+        return frames;
+    }
+
 private:
     std::map<int, Settings> _mSettings;
+    std::map<int, Settings> _groundSettings;
+    mutable std::recursive_mutex _trackMutex;
+    auto& ActiveSettings() { return IsGroundSettingsActive() ? _groundSettings : _mSettings; }
+    const auto& ActiveSettings() const { return IsGroundSettingsActive() ? _groundSettings : _mSettings; }
     PipelineElementWindow* _pHostWindow = nullptr;
 
 protected:
+    virtual Settings GetCurrentSettings() const = 0;
+    virtual bool IsGroundSettingsActive() const { return false; }
+    void InitializeGroundKeyframes() { std::lock_guard lock(_trackMutex); _groundSettings = _mSettings; }
+    void InsertOrAssignGroundSettings(int index, const Settings& settings)
+    { std::lock_guard lock(_trackMutex); _groundSettings[index] = settings; }
+    Settings GetGroundInterpolatedSettings(int frameIndex) const
+    { std::lock_guard lock(_trackMutex); return InterpolateSettings(_groundSettings, frameIndex); }
+    void SerializeGroundKeyframes(std::ostream& out) const
+    { std::lock_guard lock(_trackMutex); gui::Serialize(_groundSettings, out); }
+    void DeserializeGroundKeyframes(std::istream& in, int& remainingBytes)
+    { std::lock_guard lock(_trackMutex); _groundSettings = gui::Deserialize<std::map<int, Settings>>(in, remainingBytes); }
+    int GetGroundKeyframesSerializedSize() const
+    { std::lock_guard lock(_trackMutex); return gui::GetSerializedStringSize(_groundSettings); }
+
     SettingsInterpolationUser(PipelineElementWindow* pHostWindow, Settings defaultSettings)
     : _pHostWindow( pHostWindow ) 
     {
         _mSettings[0] = defaultSettings;
+        _groundSettings[0] = defaultSettings;
     }
 
     std::pair<int,Settings> GetKeyFrameForFrame(int frameIndex) const
     {
+        std::lock_guard lock(_trackMutex);
         auto it = _mSettings.upper_bound(frameIndex);
         if ( it == _mSettings.end() )
         {
@@ -47,40 +80,35 @@ protected:
 
     void InsertOrAssignSettings(int index, const Settings& settings)
     {
+        std::lock_guard lock(_trackMutex);
         _mSettings[index] = settings;
     }
 
-    Settings GetInterpolatedSettings(int frameIndex) const
+    static Settings InterpolateSettings(const std::map<int, Settings>& track, int frameIndex)
     {
-        if (_mSettings.empty())
-            return Settings{};
-
-        auto it = _mSettings.upper_bound(frameIndex);
-        if ( it == _mSettings.end() )
-        {
-            return std::prev(it)->second;
-        }
-
-        auto nextIt = it--;
-        if ( it == _mSettings.end() )
-            return nextIt->second;
-
-        return TransformType::Interpolate( it->second, nextIt->second, double(frameIndex - it->first) / double(nextIt->first - it->first) );
+        if (track.empty()) return Settings{};
+        auto next = track.upper_bound(frameIndex);
+        if (next == track.end()) return std::prev(next)->second;
+        if (next == track.begin()) return next->second;
+        auto previous = std::prev(next);
+        return TransformType::Interpolate(previous->second, next->second,
+            double(frameIndex - previous->first) / double(next->first - previous->first));
     }
 
-    void DrawFrameCounter()
-    {
-        ImGui::Separator();
+    Settings GetInterpolatedSettings(int frameIndex) const
+    { std::lock_guard lock(_trackMutex); return InterpolateSettings(_mSettings, frameIndex); }
 
-        const float buttonWidth = 150.0f;
+    void DrawFrameCounter(float availableWidth) override
+    {
+        std::lock_guard lock(_trackMutex);
         const float spacing = ImGui::GetStyle().ItemSpacing.x;
-        const float totalWidth = buttonWidth * 2 + spacing;
+        const float buttonWidth = std::max(1.0f, (availableWidth - spacing) * 0.5f);
 
         int currentFrame = _pHostWindow->GetPreviewedFrameNumber();
-        auto it = _mSettings.find(currentFrame);
-        if ( it != _mSettings.end() )
+        auto it = ActiveSettings().find(currentFrame);
+        if ( it != ActiveSettings().end() )
         {
-            UI::Button("Commit Keyframe", { buttonWidth, 0 }, [&]
+            UI::Button("Commit", { buttonWidth, 0 }, [&]
             {
                 _pHostWindow->OnKeyframeCommited();
             }, "Commit this keyframe", nullptr);
@@ -90,25 +118,25 @@ protected:
             {
                 ImGui::SameLine();
 
-                UI::Button("Delete Keyframe", { buttonWidth, 0 }, [&]
+                UI::Button("Delete", { buttonWidth, 0 }, [&]
                 {
-                    _mSettings.erase(it);
+                    ActiveSettings().erase(it);
                 }, "Delete this keyframe", nullptr);
             }
         }
         else
         {
-            UI::Button("Add Keyframe", { totalWidth, 0 }, [&]
+            UI::Button("Add", { availableWidth, 0 }, [&]
             {
                 _pHostWindow->OnKeyframeCommited();
             }, "Add this keyframe", nullptr );
         }
 
-        UI::Button("Previous Keyframe", { buttonWidth, 0 },
+        UI::Button("< Prev", { buttonWidth, 0 },
                    [&]
         {
-            auto it = _mSettings.lower_bound(currentFrame);
-            if ( it != _mSettings.begin() )
+            auto it = ActiveSettings().lower_bound(currentFrame);
+            if ( it != ActiveSettings().begin() )
                 --it;
 
             currentFrame = it->first;
@@ -117,42 +145,53 @@ protected:
 
         ImGui::SameLine();
 
-        UI::Button("Next Keyframe", { buttonWidth, 0 },
+        UI::Button("Next >", { buttonWidth, 0 },
                    [&]
         {
-            auto it = _mSettings.upper_bound(currentFrame);
-            if ( it != _mSettings.end() )
+            auto it = ActiveSettings().upper_bound(currentFrame);
+            if ( it != ActiveSettings().end() )
             {
                 currentFrame = it->first;
                 _pHostWindow->OnPreviewedFrameNumberChanged(currentFrame);
             }
         }, "Go to next keyframe", nullptr);
-                
+
+        ImGui::BeginDisabled(ActiveSettings().lower_bound(currentFrame) == ActiveSettings().begin());
+        UI::Button("Assign settings to\nprev keyframe", { availableWidth, 0 }, [&]
+        {
+            auto previous = ActiveSettings().lower_bound(currentFrame);
+            if (previous != ActiveSettings().begin())
+                std::prev(previous)->second = GetCurrentSettings();
+        }, "Assign current settings to the previous keyframe", _pHostWindow);
+        ImGui::EndDisabled();
     }
 
     void Serialize(std::ostream& out) const
     {
+        std::lock_guard lock(_trackMutex);
         gui::Serialize(_mSettings, out);
     }
 
     void Deserialize(std::istream& in, int& remainingBytes)
     {
+        std::lock_guard lock(_trackMutex);
         _mSettings = gui::Deserialize<std::map<int, Settings>>(in, remainingBytes);
     }
 
     int GetSerializedStringSize() const
     {
+        std::lock_guard lock(_trackMutex);
         return
             gui::GetSerializedStringSize(_mSettings);
     }
 
     void CutExtraKeyframes(int maxFrame) override
     {
-        for ( auto it = _mSettings.lower_bound( maxFrame + 1 ); it != _mSettings.end(); )
-        {
-            it = _mSettings.erase( it );
-        }
+        std::lock_guard lock(_trackMutex);
+        _mSettings.erase(_mSettings.upper_bound(maxFrame), _mSettings.end());
+        _groundSettings.erase(_groundSettings.upper_bound(maxFrame), _groundSettings.end());
     }
+
 };
 
 ACMB_GUI_NAMESPACE_END

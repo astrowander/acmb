@@ -4,9 +4,14 @@
 #include "MenuItemsHolder.h"
 #include "Texture.h"
 #include "AsyncWorker.h"
+#include "PipelineFrame.h"
+#include "PreviewFrameCache.h"
 
 #include "./../Core/bitmap.h"
+#include "./../Core/imageparams.h"
 #include "./../Geometry/point.h"
+#include <cstdint>
+#include <array>
 
 #if ( defined _MSC_VER && _MSC_VER > 1900 ) || ( __cplusplus > 202002L && __cpp_concepts >= 202002L )
 #include <expected>
@@ -30,12 +35,19 @@ enum PEFlags : int
     PEFlags_StrictlyOneInput = 16
 };
 
+struct PreviewData
+{
+    IBitmapPtr displayBitmap; // RGBA32, ready for GPU upload.
+    std::array<std::array<float, 256>, 3> histogram{};
+    bool grayscale = false;
+};
+
 class PipelineElementWindow : public Window
 {
 public:    
 
-    static constexpr int cElementWidth = 150;
-    static constexpr int cElementHeight = 250;
+    static constexpr int cElementWidth = 200;
+    static constexpr int cElementHeight = 110;
 
     enum class PropagationDir
     {
@@ -58,10 +70,17 @@ protected:
     bool _showError = false;
     std::string _error;
 
-    bool _needToUpdatePreview = false;
     std::shared_ptr<Texture> _pPreviewTexture;
-    std::atomic<IBitmapPtr> _pPreviewBitmap;
+    struct PreviewState
+    {
+        std::atomic<std::shared_ptr<const PreviewData>> data;
+    };
+    // Each invalidation replaces this publication slot. Old workers can only
+    // publish into their old slot, never overwrite a newer request's result.
+    std::shared_ptr<PreviewState> _previewState = std::make_shared<PreviewState>();
+    std::shared_ptr<const PreviewData> _uploadedPreview;
 
+    std::atomic<std::shared_ptr<PreviewCacheGeneration>> _cacheGeneration{std::make_shared<PreviewCacheGeneration>()};
     std::list<AsyncWorker> _previewWorkers;
 
     std::shared_ptr<PipelineElementWindow> _output;
@@ -70,17 +89,28 @@ protected:
     PipelineElementWindow( const std::string& name );
 
     virtual void DrawPipelineElementControls() = 0;
+    virtual void DrawElementAuxiliaryUi() {}
+    virtual IBitmapPtr GetPreviewDisplayBitmap(const PipelineFrame& frame) const { return frame.bitmap; }
+    virtual PixelFormat GetOutputPixelFormat(PixelFormat input) const { return input; }
     
-    virtual Expected<IBitmapPtr, std::string> RunTask( size_t i );
+    virtual Expected<PipelineFrame, std::string> RunTask( size_t i );
+    virtual PipelineFrame ProcessFrameFromPrimaryInput(PipelineFrame source, size_t taskNumber);
     virtual IBitmapPtr ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t taskNumber = 0 ) = 0;
     virtual ImGuiWindowFlags flags() const override { return ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoDecoration; }
     virtual bool DrawHeader() override;
 
 public:
 
-    Expected<IBitmapPtr, std::string> RunTaskAndReportProgress( size_t i );
+    // Bitmap adapters are for consumers which deliberately do not need region data.
+    Expected<IBitmapPtr, std::string> RunTaskAndReportProgress(size_t i);
+    Expected<IBitmapPtr, std::string> GeneratePreviewBitmap(bool forNextElement, bool fullSize,
+        std::function<bool()> isCanceled);
 
-    Expected<IBitmapPtr, std::string> GetInputPreview(bool forNextElement, bool fullSize, std::function<bool()> isCanceled) const;
+    Expected<PipelineFrame, std::string> RunFrameAndReportProgress( size_t i );
+    Expected<PipelineFrame, std::string> GetCachedPreviewFrame(bool forNextElement, bool fullSize,
+        std::function<bool()> isCanceled);
+
+    Expected<PipelineFrame, std::string> GetInputPreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled) const;
     std::shared_ptr<PipelineElementWindow> GetInput() const;
     void SetInput( std::shared_ptr<PipelineElementWindow> pPrimaryInput );
 
@@ -106,10 +136,20 @@ public:
 
     std::string GeneratePreviewBitmapAsync( bool forNextElement, bool fullSize );
     Expected<std::shared_ptr<Texture>, std::string> GetPreviewTexture();
+    std::shared_ptr<const PreviewData> GetPreviewData() const
+    {
+        return _previewState->data.load(std::memory_order_acquire);
+    }
+    std::shared_ptr<const PreviewData> GetDisplayedPreviewData() const { return _uploadedPreview; }
     
     void ResetPreview(PropagationDir dir);
 
     virtual Expected<Size, std::string> GetBitmapSize();
+    virtual Expected<ImageParams, std::string> GetImageParams();
+
+    // Capability follows pipeline topology; inspecting settings must not process an image.
+    virtual bool HasSkyGroundMask() const { auto input = GetInput(); return input && input->HasSkyGroundMask(); }
+    bool HasInputSkyGroundMask() const { auto input = GetInput(); return input && input->HasSkyGroundMask(); }
 
     virtual void OnInputChanged() {}
 
@@ -134,10 +174,27 @@ public:
     }
 
     int GetElementsCount() const;
+    void DrawCompactCard(ImVec2 size);
+    float GetProgress();
+    void DrawSettings(const std::function<void()>& extraControls = {});
+    void DrawAuxiliaryUi();
+    std::string GetDisplayName() const { return _name.substr(0, _name.find("##")); }
+    std::string GetUiKey(const char* prefix) const
+    {
+        return std::string(prefix) + "##" + std::to_string(reinterpret_cast<std::uintptr_t>(this));
+    }
 
     virtual void DrawOnPreviewImage( ImDrawList* pDrawList, ImVec2 topLeftPos, ImVec2 previewSize ) {}
 
-    virtual Expected<IBitmapPtr, std::string> GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) = 0;
+    // Called in an instance ID scope with editing disabled while the interface is
+    // locked. Return true when settings change to invalidate preview and progress.
+    // Implementations may submit ImGui items; active items retain mouse capture
+    // when the pointer leaves the image.
+    virtual bool HasPreviewKeyboardFocus() const { return false; }
+
+    virtual bool DrawPreviewInteraction(ImVec2 topLeftPos, ImVec2 previewSize) { return false; }
+
+    virtual Expected<PipelineFrame, std::string> GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) = 0;
 
 protected:
     virtual void DrawDialog() override;

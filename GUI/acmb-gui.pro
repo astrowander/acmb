@@ -32,6 +32,9 @@ INCLUDEPATH += "./imgui/"\
 SOURCES += \
         ConverterWindow.cpp \
         CropWindow.cpp \
+        SelectSkyGroundWindow.cpp \
+        RegionalProcessing.cpp \
+        RegionalStacker.cpp \
         FileDialog.cpp \
         FlatFieldWindow.cpp \
         FontRegistry.cpp \
@@ -62,6 +65,16 @@ SOURCES += \
 HEADERS += \
     ConverterWindow.h \
     CropWindow.h \
+    SelectSkyGroundWindow.h \
+    SkyGroundSelection.h \
+    SkyGroundMask.h \
+    PipelineFrame.h \
+    PreviewFrameCache.h \
+    RegionalProcessing.h \
+    RegionalStacker.h \
+    RegionalSettingsUi.h \
+    PipelineFrameGeometry.h \
+    CropPreviewInteraction.h \
     FileDialog.h \
     FlatFieldWindow.h \
     FontRegistry.h \
@@ -75,6 +88,15 @@ HEADERS += \
     ImageWriterWindow.h \
     LevelsWindow.h \
     MainWindow.h \
+    MainWindowLayout.h \
+    LayoutPreferences.h \
+    AdaptivePanels.h \
+    PipelineEditing.h \
+    GuiInteractions.h \
+    ScrollablePanels.h \
+    TopToolbar.h \
+    ToolLibrary.h \
+    StepPresentation.h \
     MenuItem.h \
     MenuItemsHolder.h \
     PipelineElementWindow.h \
@@ -83,6 +105,7 @@ HEADERS += \
     Serializer.h \
     StackerWindow.h \
     DarkFrameWindow.h \
+    DarkFrameAdjustment.h \
     Texture.h \
     imgui/backends/imgui_impl_glfw.h \
     imgui/backends/imgui_impl_vulkan.h \

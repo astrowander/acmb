@@ -1,4 +1,6 @@
 #include "CropWindow.h"
+#include "PipelineFrameGeometry.h"
+#include "CropPreviewInteraction.h"
 #include "MainWindow.h"
 #include "Serializer.h"
 #include "ImGuiHelpers.h"
@@ -7,6 +9,21 @@
 #include "./../Transforms/DebayerTransform.h"
 
 ACMB_GUI_NAMESPACE_BEGIN
+
+namespace
+{
+    Rect ClampCropRect(Rect rect, const Size& imageSize)
+    {
+        if ( imageSize.width <= 0 || imageSize.height <= 0 )
+            return rect;
+
+        rect.width = std::clamp(rect.width, 1, imageSize.width);
+        rect.height = std::clamp(rect.height, 1, imageSize.height);
+        rect.x = std::clamp(rect.x, 0, imageSize.width - rect.width);
+        rect.y = std::clamp(rect.y, 0, imageSize.height - rect.height);
+        return rect;
+    }
+}
 
 CropWindow::CropWindow(  )
 : PipelineElementWindow( "Crop" )
@@ -21,10 +38,15 @@ void CropWindow::DrawPipelineElementControls()
         if ( auto inputBitmapSizeExp = pPrimaryInput->GetBitmapSize() )
             inputBitmapSize = inputBitmapSizeExp.value();
 
-    UI::DragInt( "Left", &_dstRect.x, 1.0f, 0, inputBitmapSize.width - _dstRect.width - 1, "Left boundary of the crop area", nullptr );
-    UI::DragInt( "Top", &_dstRect.y, 1.0f, 0, inputBitmapSize.height - _dstRect.height - 1,"Top boundary of the crop area", nullptr);
+    if ( inputBitmapSize.width <= 0 || inputBitmapSize.height <= 0 )
+        return;
+
+    _dstRect = ClampCropRect(_dstRect, inputBitmapSize);
+    UI::DragInt( "Left", &_dstRect.x, 1.0f, 0, inputBitmapSize.width - _dstRect.width, "Left boundary of the crop area", nullptr );
+    UI::DragInt( "Top", &_dstRect.y, 1.0f, 0, inputBitmapSize.height - _dstRect.height,"Top boundary of the crop area", nullptr);
     UI::DragInt( "Width", &_dstRect.width, 1.0f, 1, inputBitmapSize.width - _dstRect.x,  "Width of the crop area", nullptr);
     UI::DragInt( "Height", &_dstRect.height, 1.0f, 1, inputBitmapSize.height - _dstRect.y, "Height of the crop area", nullptr);
+    _dstRect = ClampCropRect(_dstRect, inputBitmapSize);
 }
 
 void CropWindow::OnPreviewedFrameNumberChanged(int val)
@@ -40,16 +62,17 @@ void CropWindow::OnKeyframeCommited()
     InsertOrAssignSettings(GetPreviewedFrameNumber(), _dstRect );
 }
 
-IBitmapPtr CropWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t frameIndex )
+PipelineFrame CropWindow::ProcessFrameFromPrimaryInput(PipelineFrame source, size_t frameIndex)
 {
-    auto interpolatedSettings = GetInterpolatedSettings( int( frameIndex ) );
+    if (source.bitmap->GetPixelFormat() == PixelFormat::Bayer16)
+        source.bitmap = DebayerTransform::Debayer(source.bitmap, source.bitmap->GetCameraSettings());
+    const auto rect = GetInterpolatedSettings(int(frameIndex));
+    return TransformFrameGeometry(source, [&](IBitmapPtr bitmap) { return CropTransform::Crop(bitmap, rect); });
+}
 
-    if ( pSource->GetPixelFormat() == PixelFormat::Bayer16 )
-    {
-        pSource = DebayerTransform::Debayer(pSource, pSource->GetCameraSettings());
-    }
-
-    return CropTransform::Crop( pSource, interpolatedSettings);
+IBitmapPtr CropWindow::ProcessBitmapFromPrimaryInput(IBitmapPtr source, size_t frameIndex)
+{
+    return ProcessFrameFromPrimaryInput({source, nullptr}, frameIndex).bitmap;
 }
 
 void CropWindow::Serialize( std::ostream& out ) const
@@ -74,15 +97,15 @@ int CropWindow::GetSerializedStringSize() const
             + SettingsInterpolationUser<CropTransform>::GetSerializedStringSize();
 }
 
-Expected<IBitmapPtr, std::string> CropWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> CropWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
 {
-    auto pInputBitmapOrErr = GetInputPreview(true, true, isCanceled);
+    auto pInputBitmapOrErr = GetInputPreviewFrame(true, true, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 
     if ( forNextElement )
     {
-        auto pInputBitmap = pInputBitmapOrErr.value();
+        auto pInputBitmap = pInputBitmapOrErr->bitmap;
 
         const Size inputPreviewSize{ int(pInputBitmap->GetWidth()), int(pInputBitmap->GetHeight()) };
         const auto inputSizeExp = GetInput()->GetBitmapSize();
@@ -101,12 +124,23 @@ Expected<IBitmapPtr, std::string> CropWindow::GeneratePreviewBitmap(bool forNext
             .height = std::clamp(int(_dstRect.height * yFactor), 1, inputPreviewSize.height - cropArea.y)
         };
 
-        auto pCroppedBitmap = CropTransform::Crop(pInputBitmap, cropArea);
-        const Size finalSize = ResizeTransform::GetSizeWithPreservedRatio(Size{ cropArea.width, cropArea.height }, inputPreviewSize);
-        return ResizeTransform::Resize(pCroppedBitmap, finalSize);
+        const auto cropped = TransformFrameGeometry(*pInputBitmapOrErr,
+            [&](IBitmapPtr bitmap) { return CropTransform::Crop(bitmap, cropArea); });
+        if (fullSize) return cropped;
+        const auto region = MainWindow::GetInstance().GetImageRegionAvail();
+        const Size cropSize{cropArea.width, cropArea.height};
+        const Size available{
+            std::min(cropSize.width, std::max(1, int(region.width))),
+            std::min(cropSize.height, std::max(1, int(region.height)))};
+        auto finalSize = ResizeTransform::GetSizeWithPreservedRatio(cropSize, available);
+        finalSize.width = std::max(1, finalSize.width);
+        finalSize.height = std::max(1, finalSize.height);
+        if (finalSize == cropSize) return cropped;
+        return TransformFrameGeometry(cropped,
+            [&](IBitmapPtr bitmap) { return ResizeTransform::Resize(bitmap, finalSize); });
     }
 
-    return pInputBitmapOrErr.value()->Clone();
+    return pInputBitmapOrErr->CloneImage();
 }
 
 Expected<Size, std::string> CropWindow::GetBitmapSize()
@@ -116,7 +150,10 @@ Expected<Size, std::string> CropWindow::GetBitmapSize()
 
 void CropWindow::DrawOnPreviewImage(ImDrawList* pDrawList, ImVec2 topLeftPos, ImVec2 previewSize)
 {
-    auto origSize = GetInput()->GetBitmapSize();
+    auto input = GetInput();
+    if (!input)
+        return;
+    auto origSize = input->GetBitmapSize();
     if ( !origSize )
         return;
 
@@ -144,6 +181,19 @@ void CropWindow::DrawOnPreviewImage(ImDrawList* pDrawList, ImVec2 topLeftPos, Im
     );
 }
 
+bool CropWindow::DrawPreviewInteraction(ImVec2 topLeftPos, ImVec2 previewSize)
+{
+    const auto input = GetInput();
+    if (!input)
+        return false;
+    const auto size = input->GetBitmapSize();
+    if (!size || size->width <= 0 || size->height <= 0 || previewSize.x <= 0 || previewSize.y <= 0)
+        return false;
+
+    _dstRect = ClampCropRect(_dstRect, *size);
+    return DrawCropBorderHandles(_dstRect, _dragStartRect, *size, topLeftPos, previewSize);
+}
+
 void CropWindow::OnInputChanged()
 {
     auto pInput = GetInput();
@@ -156,21 +206,12 @@ void CropWindow::OnInputChanged()
 
     const auto& bitmapSize = pBitmapSizeExp.value();
 
-    _dstRect.x = std::clamp(_dstRect.x, 0, bitmapSize.width);
-    _dstRect.y = std::clamp(_dstRect.y, 0, bitmapSize.height);
-    _dstRect.width = std::clamp(_dstRect.width, 1, bitmapSize.width - _dstRect.x);
-    _dstRect.height = std::clamp(_dstRect.height, 1, bitmapSize.height - _dstRect.y);
+    _dstRect = ClampCropRect(_dstRect, bitmapSize);
 
     const std::pair<int, CropTransform::Settings> keyFrameAndSettings = GetKeyFrameForFrame(GetPreviewedFrameNumber());
     if ( keyFrameAndSettings.first == 0 )
     {
-        Rect clampedRect
-        {
-            .x = std::clamp(keyFrameAndSettings.second.x, 0, bitmapSize.width),
-            .y = std::clamp(keyFrameAndSettings.second.y, 0, bitmapSize.height),
-            .width = std::clamp(keyFrameAndSettings.second.width, 1, bitmapSize.width - clampedRect.x),
-            .height = std::clamp(keyFrameAndSettings.second.height, 1, bitmapSize.height - clampedRect.y)
-        };
+        const Rect clampedRect = ClampCropRect(keyFrameAndSettings.second, bitmapSize);
 
         InsertOrAssignSettings(0, clampedRect);
     }
@@ -179,3 +220,4 @@ void CropWindow::OnInputChanged()
 REGISTER_TOOLS_ITEM( CropWindow );
 
 ACMB_GUI_NAMESPACE_END
+

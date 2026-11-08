@@ -51,10 +51,7 @@ static std::string GetFormatList( bool excludeVideoFormats = false )
         ss << extension << '\0';
     }
 
-    const auto res = ss.str();
-    auto endIt = res.end();
-    std::advance( endIt, -1 );
-    return { res.begin(), endIt };
+    return ss.str();
 }
 
 ImageWriterWindow::ImageWriterWindow(  )
@@ -70,7 +67,8 @@ void ImageWriterWindow::DrawPipelineElementControls()
 
     ImGui::Separator();
 
-    const float itemWidth = 100.0f * cMenuScaling;
+    const float itemWidth = _itemWidth;
+    const auto dialogKey = GetUiKey("SelectOutputFile");
     auto fileDialog = FileDialog::Instance();
 
     if ( _keepOriginalFileName )
@@ -80,10 +78,31 @@ void ImageWriterWindow::DrawPipelineElementControls()
         ImGui::InputText( "##Directory", ( char* ) _workingDirectory.c_str(), 1024, ImGuiInputTextFlags_ReadOnly );
         UI::Button( "Select Directory", { itemWidth, 0 }, [&]
         {
-            fileDialog.OpenDialog( "SelectOutputFile", "Select Directory", nullptr, _workingDirectory.c_str(), 0 );
+            fileDialog.OpenDialog( dialogKey, "Select Directory", nullptr, _workingDirectory.c_str(), 0 );
         }, "Choose a directory to export the results" );
 
-        UI::Combo( "Format", &_formatId, _formatList, "Choose a file format to export the results" );
+        if ( UI::Combo("Format", &_formatId, _formatList, "Choose a file format to export the results") )
+        {
+            size_t startPos = 0;
+            for ( int i = 0; i < _formatId; ++i )
+            {
+                const size_t nullPos = _formatList.find( '\0', startPos );
+                if ( nullPos == std::string::npos )
+                    break;
+
+                startPos = nullPos + 1;
+            }
+
+            const size_t nullPos = _formatList.find('\0', startPos);
+            if ( nullPos != std::string::npos )
+            {
+                _extension = _formatList.substr( startPos, nullPos - startPos );
+            }
+            else
+            {
+                _extension = _formatList.substr( startPos );
+            }
+        }
     }
     else
     {
@@ -95,7 +114,7 @@ void ImageWriterWindow::DrawPipelineElementControls()
         UI::Button( "Select File", { itemWidth, 0 }, [&]
         {
             static auto filters = GetFilters();
-            fileDialog.OpenDialog( "SelectOutputFile", "Select File", filters.c_str(), _workingDirectory.c_str(), 0 );
+            fileDialog.OpenDialog( dialogKey, "Select File", filters.c_str(), _workingDirectory.c_str(), 0 );
         }, "Choose a file format to export the results" );
     }
 
@@ -110,7 +129,13 @@ void ImageWriterWindow::DrawPipelineElementControls()
         }
     }
 
-    if ( fileDialog.Display( "SelectOutputFile", {}, { 300 * cMenuScaling, 200 * cMenuScaling } ) )
+}
+
+void ImageWriterWindow::DrawElementAuxiliaryUi()
+{
+    auto fileDialog = FileDialog::Instance();
+    const auto dialogKey = GetUiKey("SelectOutputFile");
+    if ( fileDialog.Display( dialogKey, {}, { 300 * cMenuScaling, 200 * cMenuScaling } ) )
     {
         _workingDirectory = fileDialog.GetCurrentPath() + "/";
         // action if OK
@@ -128,21 +153,7 @@ void ImageWriterWindow::DrawPipelineElementControls()
         fileDialog.Close();
     }
 
-    if ( _pResultTexture )
-    {
-        ImGui::OpenPopup( "PreviewResult" );
-    }
 
-    if ( ImGui::BeginPopup( "PreviewResult" ) )
-    {
-        ImGui::Image( _pResultTexture->GetTexture(), { float( _pResultTexture->GetWidth() ), float( _pResultTexture->GetHeight() ) } );
-        if ( ImGui::IsKeyPressed( ImGuiKey_Escape ) )
-        {
-            _pResultTexture.reset();
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
 }
 
 void ImageWriterWindow::Serialize( std::ostream& out ) const
@@ -187,6 +198,7 @@ int ImageWriterWindow::GetSerializedStringSize() const
 
 IBitmapPtr ImageWriterWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t taskNumber )
 {
+    const auto previewSource = pSource;
     if ( _pEncoder )
     {
         if ( (std::dynamic_pointer_cast<H265Encoder>(_pEncoder) || std::dynamic_pointer_cast<Y4MEncoder>(_pEncoder)) &&
@@ -196,6 +208,7 @@ IBitmapPtr ImageWriterWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource,
         }
 
         _pEncoder->WriteBitmap( pSource );
+        MainWindow::GetInstance().PublishProcessedFrame(previewSource);
         return nullptr;
     }
 
@@ -233,12 +246,8 @@ IBitmapPtr ImageWriterWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource,
         finalName = (taskNumber == 0) ? _fileName : (_fileName.substr( 0, dotPos ) + "_" + numberWithLeadingZeros + _fileName.substr( dotPos ));
     }
 
-    if ( taskNumber == 0 && GetTaskCount() == 1 )
-    {
-        auto pResized = ResizeTransform::Resize( pSource, ResizeTransform::GetSizeWithPreservedRatio( { int( pSource->GetWidth() ), int( pSource->GetHeight() ) }, { 1280, 720 } ) );
-        _pResultTexture = std::make_unique<Texture>( std::static_pointer_cast< Bitmap<PixelFormat::RGBA32> >(Converter::Convert( pResized, PixelFormat::RGBA32 )) );
-    }
     IBitmap::Save( pSource, finalName );
+    MainWindow::GetInstance().PublishProcessedFrame(previewSource);
     return nullptr;
 }
 
@@ -280,7 +289,7 @@ std::vector<std::string> ImageWriterWindow::ExportAllImages()
     std::vector<std::string> res;
     for ( size_t i = 0; i < _taskCount; ++i )
     {
-        const auto taskRes = RunTaskAndReportProgress( i );
+        const auto taskRes = RunFrameAndReportProgress( i );
         if ( !taskRes.has_value() )
         {
             res.push_back( taskRes.error() );
@@ -306,9 +315,9 @@ void ImageWriterWindow::ResetTasks()
     _pEncoder.reset();
 }
 
-Expected<IBitmapPtr, std::string> ImageWriterWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> ImageWriterWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
 {
-    auto pInputBitmapOrErr = GetInputPreview(true, fullSize, isCanceled);
+    auto pInputBitmapOrErr = GetInputPreviewFrame(true, fullSize, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 

@@ -2,11 +2,17 @@
 #include "window.h"
 #include "FontRegistry.h"
 #include "MainWindow.h"
+#include "GuiInteractions.h"
+#include "StepPresentation.h"
 
 using namespace acmb::gui;
 
 namespace UI
 {
+    static PipelineElementWindow* settingsParent = nullptr;
+    SettingsParentScope::SettingsParentScope(PipelineElementWindow* parent)
+        : _previous(settingsParent) { settingsParent = parent; }
+    SettingsParentScope::~SettingsParentScope() { settingsParent = _previous; }
     void SetTooltipIfHovered( const std::string& text, float scaling )
     {
         const bool isInterfaceLocked = MainWindow::GetInstance( FontRegistry::Instance() ).IsInterfaceLocked();
@@ -48,6 +54,8 @@ namespace UI
 
     static void ResetParentWindow(PipelineElementWindow* parent)
     {
+        if (!parent)
+            parent = settingsParent;
         if ( !parent )
             return;
 
@@ -137,9 +145,8 @@ namespace UI
     bool Button( const std::string& name, const ImVec2& size, std::function<void()> action, const std::string& tooltip, PipelineElementWindow* parent )
     {
         const bool isInterfaceLocked = MainWindow::GetInstance( FontRegistry::Instance() ).IsInterfaceLocked();
-        if ( ImGui::Button( name.c_str(), size) && !isInterfaceLocked )
+        if ( CommandButton(name.c_str(), size, isInterfaceLocked, action) )
         {
-            action();
             ResetParentWindow( parent );
 
             return true;
@@ -151,9 +158,8 @@ namespace UI
 
     bool UnlockableButton( const std::string& name, const ImVec2& size, std::function<void()> action, const std::string& tooltip, acmb::gui::PipelineElementWindow* parent )
     {
-        if ( ImGui::Button( name.c_str(), size ) )
+        if ( CommandButton(name.c_str(), size, false, action) )
         {
-            action();
             ResetParentWindow(parent);
 
             return true;
@@ -165,10 +171,10 @@ namespace UI
 
     bool RadioButton( const std::string& label, int* v, int v_button, const std::string& tooltip, PipelineElementWindow* parent )
     {
-        const bool pressed = ImGui::RadioButton( label.c_str(), *v == v_button) && !MainWindow::GetInstance(FontRegistry::Instance()).IsInterfaceLocked();
+        const bool pressed = RadioSetting(label.c_str(), *v, v_button,
+            MainWindow::GetInstance(FontRegistry::Instance()).IsInterfaceLocked());
         if ( pressed )
         { 
-            *v = v_button;
             ResetParentWindow(parent);
 
             return true;
@@ -181,8 +187,10 @@ namespace UI
     bool Checkbox( const std::string& label, bool* v, const std::string& tooltip, PipelineElementWindow* parent )
     {
         const bool isInterfaceLocked = MainWindow::GetInstance( FontRegistry::Instance() ).IsInterfaceLocked();
-        if ( ImGui::Checkbox( label.c_str(), v ) && isInterfaceLocked )
+        bool editedValue = *v;
+        if ( ImGui::Checkbox( label.c_str(), &editedValue ) && !isInterfaceLocked )
         {
+            *v = editedValue;
             ResetParentWindow(parent);
             return true;
         }
@@ -193,8 +201,9 @@ namespace UI
 
     bool DragInt( const std::string& label, int* v, float v_speed, int v_min, int v_max, const std::string& tooltip, PipelineElementWindow* parent )
     {
+        FitSettingWidth(label.c_str());
         const bool isInterfaceLocked = MainWindow::GetInstance( FontRegistry::Instance() ).IsInterfaceLocked();
-        if ( ImGui::DragInt( label.c_str(), v, v_speed, v_min, v_max, "%d", isInterfaceLocked ? ImGuiSliderFlags_ReadOnly : ImGuiSliderFlags_AlwaysClamp ) )
+        if ( ImGui::DragInt( label.c_str(), v, v_speed, v_min, v_max, "%d", isInterfaceLocked ? ImGuiSliderFlags_ReadOnly : (ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_ClampZeroRange) ) )
         {
             ResetParentWindow(parent);
             return true;
@@ -206,6 +215,7 @@ namespace UI
 
     bool DragInt2( const std::string& label, int v[2], float v_speed, int v_min, int v_max, const std::string& tooltip, acmb::gui::PipelineElementWindow* parent )
     {
+        FitSettingWidth(label.c_str());
         const bool isInterfaceLocked = MainWindow::GetInstance( FontRegistry::Instance() ).IsInterfaceLocked();
         if ( ImGui::DragInt2( label.c_str(), v, v_speed, v_min, v_max, "%d", isInterfaceLocked ? ImGuiSliderFlags_ReadOnly : ImGuiSliderFlags_AlwaysClamp ) )
         {
@@ -219,6 +229,7 @@ namespace UI
 
     bool DragFloat( const std::string& label, float* v, float v_speed, float v_min, float v_max,  const std::string& tooltip, PipelineElementWindow* parent )
     {
+        FitSettingWidth(label.c_str());
         const bool isInterfaceLocked = MainWindow::GetInstance( FontRegistry::Instance() ).IsInterfaceLocked();
         if ( ImGui::DragFloat( label.c_str(), v, v_speed, v_min, v_max, "%.4f", isInterfaceLocked ? ImGuiSliderFlags_ReadOnly : ImGuiSliderFlags_AlwaysClamp ) )
         {
@@ -232,6 +243,7 @@ namespace UI
 
     bool InputInt( const std::string& label, int* v, int step, int step_fast, int min, int max, const std::string& tooltip, acmb::gui::PipelineElementWindow* parent )
     {
+        FitSettingWidth(label.c_str());
         const bool isInterfaceLocked = MainWindow::GetInstance( FontRegistry::Instance() ).IsInterfaceLocked();
         if ( ImGui::InputInt( label.c_str(), v, step, step_fast, isInterfaceLocked ? ImGuiInputTextFlags_ReadOnly : 0 ) )
         {
@@ -246,6 +258,7 @@ namespace UI
 
     bool SliderInt(const std::string& label, int* v, int v_min, int v_max, const std::string& tooltip, acmb::gui::PipelineElementWindow* parent)
     {
+        FitSettingWidth(label.c_str());
         const bool isInterfaceLocked = MainWindow::GetInstance(FontRegistry::Instance()).IsInterfaceLocked();
         if (ImGui::SliderInt(label.c_str(), v, v_min, v_max, "%d", isInterfaceLocked ? ImGuiSliderFlags_ReadOnly : ImGuiSliderFlags_AlwaysClamp))
         {
@@ -257,42 +270,16 @@ namespace UI
         return false;
     }
 
-    static bool Items_SingleStringGetter( void* data, int idx, const char** out_text )
-    {
-        // FIXME-OPT: we could pre-compute the indices to fasten this. But only 1 active combo means the waste is limited.
-        const char* items_separated_by_zeros = ( const char* ) data;
-        int items_count = 0;
-        const char* p = items_separated_by_zeros;
-        while ( *p )
-        {
-            if ( idx == items_count )
-                break;
-            p += strlen( p ) + 1;
-            items_count++;
-        }
-        if ( !*p )
-            return false;
-        if ( out_text )
-            *out_text = p;
-        return true;
-    }
-
     bool Combo( const std::string& label, int* current_item, const std::string& items_separated_by_zeros, const std::string& tooltip, PipelineElementWindow* parent )
     {
+        FitSettingWidth(label.c_str());
         const bool isInterfaceLocked = MainWindow::GetInstance( FontRegistry::Instance() ).IsInterfaceLocked();
 
-        int items_count = 0;
-        if ( !isInterfaceLocked )
-        {
-            const char* p = items_separated_by_zeros.c_str();
-            while ( *p )
-            {
-                p += strlen( p ) + 1;
-                items_count++;
-            }
-        }
-
-        if ( ImGui::Combo( label.c_str(), current_item, Items_SingleStringGetter, ( void* ) items_separated_by_zeros.c_str(), items_count ) && parent )
+        const auto items = GetComboItems(items_separated_by_zeros);
+        ImGui::BeginDisabled(isInterfaceLocked);
+        const bool changed = ImGui::Combo(label.c_str(), current_item, items.data(), int(items.size()));
+        ImGui::EndDisabled();
+        if (changed && !isInterfaceLocked)
         {
             ResetParentWindow(parent);
             return true;

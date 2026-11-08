@@ -49,13 +49,13 @@ int FlatFieldWindow::GetSerializedStringSize() const
     return PipelineElementWindow::GetSerializedStringSize() + gui::GetSerializedStringSize( _intensity ) + FileListUser::GetSerializedStringSize();
 }
 
-Expected<IBitmapPtr, std::string> FlatFieldWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> FlatFieldWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
 {
-    auto pInputBitmapOrErr = GetInputPreview(true, fullSize, isCanceled);
+    auto pInputBitmapOrErr = GetInputPreviewFrame(true, fullSize, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 
-    auto pInputBitmap = pInputBitmapOrErr.value();
+    auto pInputBitmap = pInputBitmapOrErr->bitmap;
 
     auto pSecondaryInputBitmapOrErr = FileListUser::ReadFramePreview(0, { int(pInputBitmap->GetWidth()), int(pInputBitmap->GetHeight()) });
     if ( !pSecondaryInputBitmapOrErr )
@@ -63,7 +63,17 @@ Expected<IBitmapPtr, std::string> FlatFieldWindow::GeneratePreviewBitmap(bool fo
 
     auto pSecondaryInputBitmap = pSecondaryInputBitmapOrErr.value()->Clone();
 
-    return BitmapDivisor::Divide(pInputBitmap, { .pDivisor = pSecondaryInputBitmap, .intensity = _intensity});
+    // Preview decoders have already debayered and scaled RGB pixels. Full-size
+    // previews can still carry RAW camera settings, unlike resized previews.
+    // Do not apply RAW black levels, channel multipliers or sensor clipping to
+    // these RGB values a second time during flat-field correction.
+    const auto camera = pInputBitmap->GetCameraSettings();
+    if (GetColorSpace(pInputBitmap->GetPixelFormat()) == ColorSpace::RGB)
+        pInputBitmap->SetCameraSettings(nullptr);
+    auto corrected = BitmapDivisor::Divide(pInputBitmap,
+        { .pDivisor = pSecondaryInputBitmap, .intensity = _intensity });
+    corrected->SetCameraSettings(camera);
+    return pInputBitmapOrErr->WithBitmap(corrected);
 }
 
 std::string FlatFieldWindow::GetWindowName() const

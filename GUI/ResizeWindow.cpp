@@ -1,4 +1,5 @@
 #include "ResizeWindow.h"
+#include "PipelineFrameGeometry.h"
 #include "MainWindow.h"
 #include "Serializer.h"
 #include "ImGuiHelpers.h"
@@ -19,13 +20,16 @@ void ResizeWindow::DrawPipelineElementControls()
     UI::DragInt( "Height", &_dstSize.height, 1.0f, 2, 65535, "Height of the resized image", this );
 }
 
-IBitmapPtr ResizeWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t )
+PipelineFrame ResizeWindow::ProcessFrameFromPrimaryInput(PipelineFrame source, size_t)
 {
-    if ( pSource->GetPixelFormat() == PixelFormat::Bayer16 )
-    {
-        pSource = DebayerTransform::Debayer(pSource, pSource->GetCameraSettings());
-    }
-    return ResizeTransform::Resize( pSource, _dstSize );
+    if (source.bitmap->GetPixelFormat() == PixelFormat::Bayer16)
+        source.bitmap = DebayerTransform::Debayer(source.bitmap, source.bitmap->GetCameraSettings());
+    return TransformFrameGeometry(source, [&](IBitmapPtr bitmap) { return ResizeTransform::Resize(bitmap, _dstSize); });
+}
+
+IBitmapPtr ResizeWindow::ProcessBitmapFromPrimaryInput(IBitmapPtr source, size_t frameIndex)
+{
+    return ProcessFrameFromPrimaryInput({source, nullptr}, frameIndex).bitmap;
 }
 
 void ResizeWindow::Serialize( std::ostream& out ) const
@@ -46,43 +50,19 @@ int ResizeWindow::GetSerializedStringSize() const
     return PipelineElementWindow::GetSerializedStringSize() + gui::GetSerializedStringSize( _dstSize );
 }
 
-Expected<IBitmapPtr, std::string> ResizeWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> ResizeWindow::GeneratePreviewFrame(bool, bool fullSize,
+    std::function<bool()> isCanceled)
 {
-    if ( !GetInput() )
-        return unexpected("Primary input of the '" + _name + "' element is not set");
-
-    auto pInputBitmapOrErr = GetInputPreview(true, fullSize, isCanceled);
-    if ( !pInputBitmapOrErr )
-        return unexpected(pInputBitmapOrErr.error());
-
-    auto pInputBitmap = pInputBitmapOrErr.value();
-    const Size inputPreviewSize{ int( pInputBitmap->GetWidth() ), int( pInputBitmap->GetHeight() ) };
-    const Size inputSize = GetInput()->GetBitmapSize().value_or(inputPreviewSize);
-    const Size dstSize = fullSize ? inputSize : _dstSize;
-    const Size regionAvail{ int(MainWindow::GetInstance().GetImageRegionAvail().width), int(MainWindow::GetInstance().GetImageRegionAvail().height) };
-
-    if ( dstSize.width <= regionAvail.width && dstSize.height <= regionAvail.height )
-    {
-        return ResizeTransform::Resize( pInputBitmap, dstSize );
+    auto input = GetInputPreviewFrame(true, fullSize, isCanceled);
+    if (!input) return unexpected(input.error());
+    Size destination = _dstSize;
+    if (!fullSize) {
+        const auto region = MainWindow::GetInstance().GetImageRegionAvail();
+        const Size available{std::max(1, int(region.width)), std::max(1, int(region.height))};
+        destination = ResizeTransform::GetSizeWithPreservedRatio(destination, available);
     }
-
-    Size adjustedSize;
-    
-    const double regionAspect = double(regionAvail.width) / double(regionAvail.height);
-    const double dstAspect = double(dstSize.width) / double(dstSize.height);
-
-    if ( dstAspect > regionAspect )
-    {
-        adjustedSize.width = regionAvail.width;
-        adjustedSize.height = int( double(regionAvail.width) / dstAspect );
-    }
-    else
-    {
-        adjustedSize.height = regionAvail.height;
-        adjustedSize.width = int( double(regionAvail.height) * dstAspect );
-    }
-
-    return ResizeTransform::Resize(pInputBitmap, adjustedSize);
+    return TransformFrameGeometry(*input,
+        [&](IBitmapPtr bitmap) { return ResizeTransform::Resize(bitmap, destination); });
 }
 
 Expected<Size, std::string> ResizeWindow::GetBitmapSize()

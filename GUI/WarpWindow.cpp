@@ -1,4 +1,5 @@
 #include "WarpWindow.h"
+#include "PipelineFrameGeometry.h"
 #include "Serializer.h"
 #include "MainWindow.h"
 #include "ImGuiHelpers.h"
@@ -17,7 +18,8 @@ void WarpWindow::DrawPipelineElementControls()
     {
         ImGui::Text( "%3d", lineIndex );
         ImGui::SameLine();
-        ImGui::PushItemWidth( 50.0f );
+        ImGui::PushItemWidth(std::max(50.0f,
+            (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f));
         const std::string xId = "##control_x_" + std::to_string( lineIndex );
         UI::DragFloat( xId, &_settings.controls[lineIndex].x, 0.01f, -2.0f, 2.0f, "Edit x coordinate of the control point", this );
         ImGui::SameLine();
@@ -51,22 +53,28 @@ void WarpWindow::DrawPipelineElementControls()
     }
 }
 
-Expected<IBitmapPtr, std::string> WarpWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> WarpWindow::GeneratePreviewFrame(bool, bool fullSize,
+    std::function<bool()> isCanceled)
 {
-    auto pInputBitmapOrErr = GetInputPreview(true, fullSize, isCanceled);
-    if ( !pInputBitmapOrErr )
-        return unexpected(pInputBitmapOrErr.error());
-
-    auto pInputBitmap = pInputBitmapOrErr.value();
-    return WarpTransform::Warp( pInputBitmap, _settings );
+    auto input = GetInputPreviewFrame(true, fullSize, isCanceled);
+    if (!input) return unexpected(input.error());
+    return ProcessFrameFromPrimaryInput(*input, 0);
 }
 
-IBitmapPtr WarpWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t )
+PipelineFrame WarpWindow::ProcessFrameFromPrimaryInput(PipelineFrame source, size_t)
 {
-    if ( pSource->GetPixelFormat() == PixelFormat::Bayer16 )
-        pSource = DebayerTransform::Debayer(pSource, pSource->GetCameraSettings());
+    if (source.bitmap->GetPixelFormat() == PixelFormat::Bayer16)
+        source.bitmap = DebayerTransform::Debayer(source.bitmap, source.bitmap->GetCameraSettings());
+    auto maskSettings = _settings;
+    maskSettings.pBgColor = nullptr; // Outside-image coverage is ground (zero).
+    return TransformFrameGeometry(source,
+        [&](IBitmapPtr bitmap) { return WarpTransform::Warp(bitmap, _settings); },
+        [&](IBitmapPtr mask) { return WarpTransform::Warp(mask, maskSettings); });
+}
 
-    return WarpTransform::Warp( pSource, _settings );
+IBitmapPtr WarpWindow::ProcessBitmapFromPrimaryInput(IBitmapPtr source, size_t frameIndex)
+{
+    return ProcessFrameFromPrimaryInput({source, nullptr}, frameIndex).bitmap;
 }
 
 void WarpWindow::Serialize( std::ostream& out ) const

@@ -8,14 +8,23 @@ ACMB_GUI_NAMESPACE_BEGIN
 
 class CropWindow : public PipelineElementWindow, public SettingsInterpolationUser<CropTransform>
 {
-private:
-    CropTransform::Settings _dstRect = { 0, 0, 10000, 10000 };
+    PixelFormat GetOutputPixelFormat(PixelFormat input) const override
+    {
+        return input == PixelFormat::Bayer16 ? PixelFormat::RGB48 : input;
+    }
 
+private:
+    Settings GetCurrentSettings() const override { return _dstRect; }
+    CropTransform::Settings _dstRect = { 0, 0, 10000, 10000 };
+    Rect _dragStartRect{};
+
+    PipelineFrame ProcessFrameFromPrimaryInput(PipelineFrame source, size_t taskNumber) override;
     virtual IBitmapPtr ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t taskNumber = 0 ) override;
-    virtual Expected<IBitmapPtr, std::string> GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) override;
+    virtual Expected<PipelineFrame, std::string> GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) override;
     virtual Expected<Size, std::string> GetBitmapSize() override;
 
     virtual void DrawOnPreviewImage(ImDrawList* pDrawList, ImVec2 topLeftPos, ImVec2 scale) override;
+    bool DrawPreviewInteraction(ImVec2 topLeftPos, ImVec2 previewSize) override;
 
     virtual void OnInputChanged() override;
 public:

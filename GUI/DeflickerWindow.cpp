@@ -21,21 +21,23 @@ void DeflickerWindow::DrawPipelineElementControls()
         _bitmaps.resize( _framesPerChunk );
 }
 
-Expected<IBitmapPtr, std::string> DeflickerWindow::RunTask( size_t i )
+Expected<PipelineFrame, std::string> DeflickerWindow::RunTask( size_t i )
 {
     auto pInput = GetInput();
     if ( !pInput )
         return unexpected( "No primary input for the'" + _name + "' element" );
 
+    _masks.resize(_framesPerChunk);
     if ( i % _framesPerChunk == 0 )
     {
         for ( size_t j = 0; j < std::min<size_t>( _framesPerChunk, pInput->GetTaskCount() - i ); ++j )
         {
-            auto pBitmap = pInput->RunTaskAndReportProgress( i + j );
+            auto pBitmap = pInput->RunFrameAndReportProgress( i + j );
             if ( !pBitmap )
                 return unexpected( pBitmap.error() );
 
-            _bitmaps[j]= *pBitmap;
+            _bitmaps[j] = pBitmap->bitmap;
+            _masks[j] = pBitmap->skyMask;
         }
 
         DeflickerTransform::Settings settings { .bitmaps = _bitmaps, .iterations = _iterations };
@@ -43,7 +45,7 @@ Expected<IBitmapPtr, std::string> DeflickerWindow::RunTask( size_t i )
         DeflickerTransform::Deflicker( settings );
     }
 
-    return _bitmaps[i % _framesPerChunk];
+    return PipelineFrame{_bitmaps[i % _framesPerChunk], _masks[i % _framesPerChunk]};
 }
 
 void DeflickerWindow::Serialize( std::ostream& out ) const
@@ -65,9 +67,9 @@ int DeflickerWindow::GetSerializedStringSize() const
         + gui::GetSerializedStringSize( _framesPerChunk );
 }
 
-Expected<IBitmapPtr, std::string> DeflickerWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> DeflickerWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
 {
-    auto pInputBitmapOrErr = GetInputPreview(true, fullSize, isCanceled);
+    auto pInputBitmapOrErr = GetInputPreviewFrame(true, fullSize, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected(pInputBitmapOrErr.error());
 

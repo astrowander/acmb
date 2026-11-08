@@ -104,6 +104,7 @@ public:
         //if ( dstRect.x < 0 || dstRect.y < 0 || dstRect.x + dstRect.width > pSrcBitmap->GetWidth() || dstRect.y + dstRect.height > pSrcBitmap->GetHeight() )
            // return;
 
+        _cropRect = dstRect;
         std::array<uint32_t,4> channels = { *median, *median, *median, *median };
         _pDstBitmap = CropTransform::CropAndFill( pSrcBitmap, dstRect, IColor::Create( pixelFormat, channels ) );
     }

@@ -35,13 +35,13 @@ void BitmapHealerWindow::DrawPipelineElementControls()
     ImGui::PopItemWidth();
 }
 
-Expected<IBitmapPtr, std::string> BitmapHealerWindow::GeneratePreviewBitmap(bool, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> BitmapHealerWindow::GeneratePreviewFrame(bool, bool fullSize, std::function<bool()> isCanceled)
 {
-    auto pInputBitmapOrErr = GetInputPreview(true, fullSize, isCanceled);
+    auto pInputBitmapOrErr = GetInputPreviewFrame(true, fullSize, isCanceled);
     if ( !pInputBitmapOrErr )
         return unexpected( pInputBitmapOrErr.error() );
 
-    auto pInputBitmap = pInputBitmapOrErr.value();
+    auto pInputBitmap = pInputBitmapOrErr->bitmap;
     auto bitmapSize = GetInput()->GetBitmapSize().value_or(Size{ int(pInputBitmap->GetWidth()), int(pInputBitmap->GetHeight()) });
     const float scale = pInputBitmap->GetWidth() / float( bitmapSize.width );
     
@@ -55,7 +55,7 @@ Expected<IBitmapPtr, std::string> BitmapHealerWindow::GeneratePreviewBitmap(bool
         patch.radius = int( patch.radius * scale + 0.5f );
     }
 
-    return BitmapHealer::ApplyTransform( pInputBitmap, patches );
+    return pInputBitmapOrErr->WithBitmap(BitmapHealer::ApplyTransform( pInputBitmap, patches ));
 }
 
 IBitmapPtr BitmapHealerWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t )

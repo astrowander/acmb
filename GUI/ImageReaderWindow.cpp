@@ -27,15 +27,15 @@ void ImageReaderWindow::ResetTasks(){
     PipelineElementWindow::ResetTasks();
 }
 
-Expected<IBitmapPtr, std::string> ImageReaderWindow::GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
+Expected<PipelineFrame, std::string> ImageReaderWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
 {
     Size size;
     if ( fullSize )
     {
-        auto sizeOrErr = GetFrameSize( _currentFrameIdx );
-        if ( !sizeOrErr )
-            return unexpected( sizeOrErr.error() );
-        size = *sizeOrErr;
+        auto params = LoadFrameParams(_currentFrameIdx);
+        if (!params)
+            return unexpected(params.error());
+        size = Size{int(params->GetWidth()), int(params->GetHeight())};
     }
     else
     {
@@ -46,7 +46,7 @@ Expected<IBitmapPtr, std::string> ImageReaderWindow::GeneratePreviewBitmap(bool 
     auto resOrErr = ReadFramePreview( _currentFrameIdx, size );
     if ( resOrErr )
     {
-        return *resOrErr;
+        return PipelineFrame{*resOrErr, nullptr};
     }
 
     if ( isCanceled && isCanceled() )
@@ -55,11 +55,13 @@ Expected<IBitmapPtr, std::string> ImageReaderWindow::GeneratePreviewBitmap(bool 
     return unexpected( resOrErr.error() );
 }
 
-Expected<IBitmapPtr, std::string> ImageReaderWindow::RunTask( size_t i )
+Expected<PipelineFrame, std::string> ImageReaderWindow::RunTask( size_t i )
 {
     try
     {
-        return ReadFrame( int( i ) );
+        auto frame = ReadFrame(int(i));
+        if (!frame) return unexpected(frame.error());
+        return PipelineFrame{*frame, nullptr};
     }
     catch ( std::exception& e )
     {

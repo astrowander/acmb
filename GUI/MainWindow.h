@@ -1,11 +1,16 @@
 #pragma once
 #include "PipelineElementWindow.h"
+#include "MainWindowLayout.h"
+#include "PipelineEditing.h"
+#include "GuiInteractions.h"
 #include "./../Geometry/size.h"
 #include "./../Geometry/point.h"
 
 #include <array>
 #include <unordered_map>
 #include <chrono>
+#include <atomic>
+#include <future>
 
 #ifdef _WIN32
 #include <d3d11.h>
@@ -31,11 +36,18 @@ private:
     std::shared_ptr<PipelineElementWindow> _pPipelineHead;
 
     int _visibleCellsCount = 0;
-    int _firstVisibleElement = 0;
-    int _activeElement = 0;
-    bool _isElementSelected = true;
+    PipelineSelection _selection;
+    int _lastPipelineSelection = -1;
+    float _lastPipelineWidth = 0;
+    LayoutPreferences _layoutPreferences;
+    std::filesystem::path _layoutPreferencesPath;
+    bool _layoutPreferencesDirty = false;
+    bool _layoutPreferencesSaveFailed = false;
+    bool _toolsDrawerRequested = false;
+    bool _inspectorDrawerRequested = false;
+    bool _histogramExpanded = false;
+    bool _histogramLogarithmic = false;
 
-    bool _isBusy = false;
     bool _showResultsPopup = false;
     bool _showHelpPopup = false;
 
@@ -47,6 +59,15 @@ private:
 
     SizeF _gridCellSize = { 1.0f, 1.0f };
 
+    // Processing publishes CPU images; the UI thread owns textures.
+    std::atomic<std::shared_ptr<const PreviewData>> _processedFrame;
+    std::shared_ptr<const PreviewData> _displayedProcessedFrame;
+    std::shared_ptr<Texture> _processedFrameTexture;
+
+    ProcessingState _processingState;
+    // Declared last so destruction waits for processing before releasing state.
+    std::future<std::vector<std::string>> _processingFuture;
+
     MainWindow( const ImVec2& pos, const ImVec2& size, const FontRegistry& fontRegistry );
     MainWindow( const MainWindow& ) = delete;
     MainWindow( MainWindow&& ) = delete;
@@ -56,16 +77,32 @@ private:
     virtual void DrawDialog() override;
 
     void DrawMenu();
+    void DrawToolbar();
+    void DrawToolsContent(bool closeOnAction = false);
+    void DrawInspectorContent();
+    void DrawPreviewHistogram(PipelineElementWindow* element);
+    void DrawLayoutMenu();
+    void DrawAdaptivePanels(const MainWindowLayout& layout);
+    void DrawSplitters(const MainWindowLayout& layout);
+    void SaveLayoutPreferences();
+    void ResetLayout();
+    void DrawPipeline(const MainWindowLayout& layout);
+    void DrawKeyframes(const MainWindowLayout& layout);
+    MainWindowLayout GetPanelLayout() const;
 
     void ProcessKeyboardEvents();
-    void ProcessMouseEvents();
 
-    virtual ImGuiWindowFlags flags() const override { return  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoDecoration; }
+    virtual ImGuiWindowFlags flags() const override { return ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_HorizontalScrollbar; }
 
     const FontRegistry& _fontRegistry;
     
     void OpenProject();
+    bool LoadProject( const std::string& filePath );
     void SaveProject();
+    void WriteProject( const std::string& filePath ) const;
+    bool AutoSaveProject();
+    void FinishProcessing();
+    void UpdateProcessing();
 
     int GetPipelineSize() const { return _pPipelineHead ? _pPipelineHead->GetElementsCount() : 0; }
 
@@ -74,6 +111,9 @@ private:
     void UpdateActiveElement(int newActiveElement, bool isElementSelected);
 
 public:
+    void PublishProcessedFrame(const IBitmapPtr& bitmap);
+    void RestoreAutoSavedProject();
+    bool PrepareForExit();
     virtual void SetSize(const ImVec2& size) override;
     virtual void Show() override;
     static MainWindow& GetInstance( const FontRegistry& fontRegistry = FontRegistry::Instance() );
@@ -81,53 +121,9 @@ public:
     template<class ElementType>
     void AddElementToGrid( size_t posInPipeline, bool replace = false )
     {
-        std::shared_ptr<PipelineElementWindow> pNode = _pPipelineHead;
-        std::shared_ptr<PipelineElementWindow> pPrev = nullptr;
-
-        for ( size_t i = 0; i < posInPipeline; ++i )
-        {
-            pPrev = pNode;
-            pNode = pNode->GetOutput();
-        }
-
-        auto pNewElement = std::make_shared<ElementType>();
-
-        if ( !pNode ) // insert at the end
-        {
-            if ( pPrev )
-            {
-                pPrev->SetOutput(pNewElement);
-                pNewElement->SetInput(pPrev);
-            }
-            else
-                _pPipelineHead = pNewElement;
-
-            return;
-        }
-
-        auto pPrevElement = pNode->GetInput();
-        auto pNextElement = pNode->GetOutput();
-
-        if ( pPrevElement )
-        {
-            pNewElement->SetInput(pPrevElement);
-            pPrevElement->SetOutput(pNewElement);
-        }
-        else
-        {
-            _pPipelineHead = pNewElement;
-        }
-
-        if ( !replace )
-        {
-            pNewElement->SetOutput(pNode);
-            pNode->SetInput(pNewElement);
-            return;
-        }
-
-        pNewElement->SetOutput(pNextElement);
-        if ( pNextElement )
-            pNextElement->SetInput(pNewElement);
+        InsertPipelineElement<PipelineElementWindow>(_pPipelineHead,
+            std::make_shared<ElementType>(), posInPipeline, replace);
+        UpdateActiveElement(_selection.activeIndex, _selection.elementSelected);
     }
 
     void LockInterface() {
@@ -140,11 +136,17 @@ public:
 
     bool IsInterfaceLocked() { return _lockInterface; }
 
+    bool IsProcessingCancelled() const { return _processingState.IsCancellationRequested(); }
+
     bool isCudaEnabled() { return _enableCuda; }
 
     void ClearPipeline()
     {
-        _pPipelineHead.reset();
+        _processedFrame.store(nullptr);
+        _displayedProcessedFrame.reset();
+        _processedFrameTexture.reset();
+        ClearEditedPipeline(_pPipelineHead, _selection);
+        _lastPipelineSelection = -1;
     }
 
     RectF GetImageRegionAvail() const;

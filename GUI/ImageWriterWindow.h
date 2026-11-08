@@ -10,6 +10,7 @@ ACMB_GUI_NAMESPACE_BEGIN
 
 class ImageWriterWindow : public PipelineElementWindow
 {
+    void DrawElementAuxiliaryUi() override;
     std::string _workingDirectory;
     std::string _fileName;
     std::string _extension;
@@ -21,10 +22,9 @@ class ImageWriterWindow : public PipelineElementWindow
     int _quality = 3;
 
     std::shared_ptr<VideoEncoder> _pEncoder;
-    std::unique_ptr<Texture> _pResultTexture;
 
     virtual IBitmapPtr ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t taskNumber ) override;
-    virtual Expected<IBitmapPtr, std::string> GeneratePreviewBitmap(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) override;
+    virtual Expected<PipelineFrame, std::string> GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) override;
 public:
     ImageWriterWindow(  );
     virtual void DrawPipelineElementControls() override;

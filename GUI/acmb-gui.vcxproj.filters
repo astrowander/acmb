@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Resource Files">
@@ -55,6 +55,9 @@
     <ClCompile Include="ConverterWindow.cpp">
       <Filter>Resource Files\ToolWindows</Filter>
     </ClCompile>
+    <ClCompile Include="RegionalProcessing.cpp" />
+    <ClCompile Include="RegionalStacker.cpp" />
+    <ClCompile Include="SelectSkyGroundWindow.cpp" />
     <ClCompile Include="CropWindow.cpp">
       <Filter>Resource Files\ToolWindows</Filter>
     </ClCompile>
@@ -162,7 +165,19 @@
     <ClInclude Include="ConverterWindow.h">
       <Filter>Resource Files\ToolWindows</Filter>
     </ClInclude>
+    <ClInclude Include="SelectSkyGroundWindow.h" />
+    <ClInclude Include="SkyGroundSelection.h" />
+    <ClInclude Include="SkyGroundMask.h" />
+    <ClInclude Include="PipelineFrame.h" />
+    <ClInclude Include="PreviewFrameCache.h" />
+    <ClInclude Include="RegionalProcessing.h" />
+    <ClInclude Include="RegionalStacker.h" />
+    <ClInclude Include="RegionalSettingsUi.h" />
+    <ClInclude Include="PipelineFrameGeometry.h" />
     <ClInclude Include="CropWindow.h">
+      <Filter>Resource Files\ToolWindows</Filter>
+    </ClInclude>
+    <ClInclude Include="CropPreviewInteraction.h">
       <Filter>Resource Files\ToolWindows</Filter>
     </ClInclude>
     <ClInclude Include="FlatFieldWindow.h">
@@ -186,10 +201,40 @@
     <ClInclude Include="DarkFrameWindow.h">
       <Filter>Resource Files\ToolWindows</Filter>
     </ClInclude>
+    <ClInclude Include="DarkFrameAdjustment.h">
+      <Filter>Resource Files\ToolWindows</Filter>
+    </ClInclude>
     <ClInclude Include="FontRegistry.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="MainWindow.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="LayoutPreferences.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="AdaptivePanels.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="MainWindowLayout.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="PipelineEditing.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="GuiInteractions.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="ScrollablePanels.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="TopToolbar.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="ToolLibrary.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="StepPresentation.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="MenuItem.h">

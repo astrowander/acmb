@@ -87,6 +87,10 @@
     <ClCompile Include="TestDeaberrateTransform.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="TestPipelineFrame.cpp" />
+    <ClCompile Include="TestRegionalProcessing.cpp" />
+    <ClCompile Include="..\GUI\RegionalProcessing.cpp" />
+    <ClCompile Include="..\GUI\RegionalStacker.cpp" />
     <ClCompile Include="TestPipeline.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
