@@ -22,7 +22,6 @@ class ImageWriterWindow : public PipelineElementWindow
     int _quality = 3;
 
     std::shared_ptr<VideoEncoder> _pEncoder;
-    std::unique_ptr<Texture> _pResultTexture;
 
     virtual IBitmapPtr ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t taskNumber ) override;
     virtual Expected<PipelineFrame, std::string> GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) override;

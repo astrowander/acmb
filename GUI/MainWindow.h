@@ -59,6 +59,11 @@ private:
 
     SizeF _gridCellSize = { 1.0f, 1.0f };
 
+    // Processing publishes CPU images; the UI thread owns textures.
+    std::atomic<std::shared_ptr<const PreviewData>> _processedFrame;
+    std::shared_ptr<const PreviewData> _displayedProcessedFrame;
+    std::shared_ptr<Texture> _processedFrameTexture;
+
     ProcessingState _processingState;
     // Declared last so destruction waits for processing before releasing state.
     std::future<std::vector<std::string>> _processingFuture;
@@ -106,6 +111,7 @@ private:
     void UpdateActiveElement(int newActiveElement, bool isElementSelected);
 
 public:
+    void PublishProcessedFrame(const IBitmapPtr& bitmap);
     void RestoreAutoSavedProject();
     bool PrepareForExit();
     virtual void SetSize(const ImVec2& size) override;
@@ -136,6 +142,9 @@ public:
 
     void ClearPipeline()
     {
+        _processedFrame.store(nullptr);
+        _displayedProcessedFrame.reset();
+        _processedFrameTexture.reset();
         ClearEditedPipeline(_pPipelineHead, _selection);
         _lastPipelineSelection = -1;
     }

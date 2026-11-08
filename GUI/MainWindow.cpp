@@ -7,6 +7,8 @@
 #include "ImGuiHelpers.h"
 #include "TopToolbar.h"
 #include "ToolLibrary.h"
+#include "./../Transforms/ResizeTransform.h"
+#include "./../Transforms/converter.h"
 #include "AdaptivePanels.h"
 #include "StepPresentation.h"
 #include <cstdlib>
@@ -90,6 +92,9 @@ MainWindow::MainWindow( const ImVec2& pos, const ImVec2& size, const FontRegistr
         if ( !AutoSaveProject() )
             return;
         _showResultsPopup = false;
+        _processedFrame.store(nullptr);
+        _displayedProcessedFrame.reset();
+        _processedFrameTexture.reset();
         _processingState.Begin();
         LockInterface();
         _startTime = std::chrono::high_resolution_clock::now();
@@ -178,6 +183,20 @@ MainWindow::MainWindow( const ImVec2& pos, const ImVec2& size, const FontRegistr
     } );
 }
 
+void MainWindow::PublishProcessedFrame(const IBitmapPtr& bitmap)
+{
+    const Size source{int(bitmap->GetWidth()), int(bitmap->GetHeight())};
+    auto resized = ResizeTransform::Resize(bitmap,
+        ResizeTransform::GetSizeWithPreservedRatio(source, {1280, 720}));
+    auto preview = std::make_shared<PreviewData>();
+    preview->grayscale = GetColorSpace(bitmap->GetPixelFormat()) == ColorSpace::Gray;
+    preview->displayBitmap = Converter::Convert(resized, PixelFormat::RGBA32);
+    const auto& display = preview->displayBitmap;
+    preview->histogram = BuildPreviewHistogram(display->GetWidth(), display->GetHeight(),
+        [&](uint32_t y) { return reinterpret_cast<const uint8_t*>(display->GetPlanarScanline(y)); }, 4);
+    _processedFrame.store(std::move(preview), std::memory_order_release);
+}
+
 void MainWindow::FinishProcessing()
 {
     _processingState.Finish();
@@ -191,7 +210,14 @@ void MainWindow::ProcessKeyboardEvents()
         return;
     if (const auto element = GetActiveElement(); element && element->HasPreviewKeyboardFocus())
         return;
+    const auto previousIndex = _selection.activeIndex;
     ProcessSelectionKeys(_selection, GetPipelineSize(), _visibleCellsCount);
+    if (_selection.activeIndex != previousIndex)
+    {
+        _processedFrame.store(nullptr);
+        _displayedProcessedFrame.reset();
+        _processedFrameTexture.reset();
+    }
     if ( _selection.elementSelected && ImGui::IsKeyPressed( ImGuiKey_Delete ) )
     {
         DeletePipelineElement(_pPipelineHead, size_t(_selection.activeIndex));
@@ -374,6 +400,12 @@ PipelineElementWindow* MainWindow::GetActiveElement() const
 
 void MainWindow::UpdateActiveElement(int newActiveElement, bool isElementSelected)
 {
+    if (newActiveElement != _selection.activeIndex || isElementSelected != _selection.elementSelected)
+    {
+        _processedFrame.store(nullptr);
+        _displayedProcessedFrame.reset();
+        _processedFrameTexture.reset();
+    }
     _selection.Select(newActiveElement, isElementSelected, GetPipelineSize(), _visibleCellsCount);
 }
 
@@ -495,7 +527,7 @@ void MainWindow::DrawInspectorContent()
 void MainWindow::DrawPreviewHistogram(PipelineElementWindow* element)
 {
     ImGui::Checkbox("Logarithmic scale", &_histogramLogarithmic);
-    auto preview = element->GetPreviewData();
+    auto preview = _displayedProcessedFrame ? _displayedProcessedFrame : element->GetPreviewData();
     const bool updating = !preview;
     if (updating)
         preview = element->GetDisplayedPreviewData();
@@ -946,9 +978,17 @@ void MainWindow::DrawDialog()
         ImGui::EndChild();
     }
 
+    if (auto frame = _processedFrame.load(std::memory_order_acquire); frame && frame != _displayedProcessedFrame)
+    {
+        _processedFrameTexture = std::make_shared<Texture>(frame->displayBitmap);
+        _displayedProcessedFrame = std::move(frame);
+    }
+
     if ( pElement && imageRegionAvail.width > 0 && imageRegionAvail.height > 0 )
     {
-        if ( auto textureOpt = pElement->GetPreviewTexture(); textureOpt.has_value() && textureOpt.value() && textureOpt.value()->GetTexture() != nullptr)
+        if ( auto textureOpt = _processedFrameTexture
+            ? Expected<std::shared_ptr<Texture>, std::string>(_processedFrameTexture)
+            : pElement->GetPreviewTexture(); textureOpt.has_value() && textureOpt.value() && textureOpt.value()->GetTexture() != nullptr)
         {
             auto pTexture = textureOpt.value();
 
@@ -964,7 +1004,8 @@ void MainWindow::DrawDialog()
                 const auto cursorPos = ImGui::GetCursorPos();
                 ImGui::PushID(pElement);
                 ImGui::BeginDisabled(IsInterfaceLocked());
-                const bool previewEdited = pElement->DrawPreviewInteraction(screenTopLeft, {fitted.width, fitted.height});
+                const bool previewEdited = !_processedFrameTexture &&
+                    pElement->DrawPreviewInteraction(screenTopLeft, {fitted.width, fitted.height});
                 ImGui::EndDisabled();
                 ImGui::PopID();
                 ImGui::SetCursorPos(cursorPos);
@@ -973,7 +1014,8 @@ void MainWindow::DrawDialog()
                     pElement->ResetPreview(PipelineElementWindow::PropagationDir::Forward);
                     pElement->ResetProgress(PipelineElementWindow::PropagationDir::Both);
                 }
-                pElement->DrawOnPreviewImage(drawList, screenTopLeft, {fitted.width, fitted.height});
+                if (!_processedFrameTexture)
+                    pElement->DrawOnPreviewImage(drawList, screenTopLeft, {fitted.width, fitted.height});
             }
         }
     }    

@@ -153,23 +153,7 @@ void ImageWriterWindow::DrawElementAuxiliaryUi()
         fileDialog.Close();
     }
 
-    if (_pResultTexture &&
-        (!ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel) ||
-         ImGui::IsPopupOpen("PreviewResult")))
-    {
-        ImGui::OpenPopup( "PreviewResult" );
-    }
 
-    if ( ImGui::BeginPopup( "PreviewResult" ) )
-    {
-        ImGui::Image( _pResultTexture->GetTexture(), { float( _pResultTexture->GetWidth() ), float( _pResultTexture->GetHeight() ) } );
-        if ( ImGui::IsKeyPressed( ImGuiKey_Escape ) )
-        {
-            _pResultTexture.reset();
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
 }
 
 void ImageWriterWindow::Serialize( std::ostream& out ) const
@@ -214,6 +198,7 @@ int ImageWriterWindow::GetSerializedStringSize() const
 
 IBitmapPtr ImageWriterWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t taskNumber )
 {
+    const auto previewSource = pSource;
     if ( _pEncoder )
     {
         if ( (std::dynamic_pointer_cast<H265Encoder>(_pEncoder) || std::dynamic_pointer_cast<Y4MEncoder>(_pEncoder)) &&
@@ -223,6 +208,7 @@ IBitmapPtr ImageWriterWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource,
         }
 
         _pEncoder->WriteBitmap( pSource );
+        MainWindow::GetInstance().PublishProcessedFrame(previewSource);
         return nullptr;
     }
 
@@ -260,12 +246,8 @@ IBitmapPtr ImageWriterWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource,
         finalName = (taskNumber == 0) ? _fileName : (_fileName.substr( 0, dotPos ) + "_" + numberWithLeadingZeros + _fileName.substr( dotPos ));
     }
 
-    if ( taskNumber == 0 && GetTaskCount() == 1 )
-    {
-        auto pResized = ResizeTransform::Resize( pSource, ResizeTransform::GetSizeWithPreservedRatio( { int( pSource->GetWidth() ), int( pSource->GetHeight() ) }, { 1280, 720 } ) );
-        _pResultTexture = std::make_unique<Texture>( std::static_pointer_cast< Bitmap<PixelFormat::RGBA32> >(Converter::Convert( pResized, PixelFormat::RGBA32 )) );
-    }
     IBitmap::Save( pSource, finalName );
+    MainWindow::GetInstance().PublishProcessedFrame(previewSource);
     return nullptr;
 }
 
