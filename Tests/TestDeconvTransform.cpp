@@ -44,17 +44,8 @@ static Star::MomentMatrix ReferenceCovariance(double sigma, double length, doubl
             length * length * c * s / 12};
 }
 
-static bool CheckCovarianceRoundTrip(const Star::MomentMatrix& expected, double tolerance)
+static bool CheckPSFCovariance(const PSF& kernel, const Star::MomentMatrix& expected, double tolerance)
 {
-    const auto parameters = CalculateStarMoments(expected);
-    if (!parameters || !std::isfinite(parameters->sigma) || parameters->sigma <= 0
-        || !std::isfinite(parameters->L) || !std::isfinite(parameters->theta))
-    {
-        std::cout << "No usable PSF parameters for covariance: " << expected.xx << ", " << expected.yy << ", " << expected.xy << std::endl;
-        return false;
-    }
-    const auto kernel = MakePSF(CalcKernelSize(parameters->sigma, parameters->L),
-                               parameters->L, parameters->sigma, parameters->theta);
     double mass = 0, cx = 0, cy = 0;
     for (int y = 0; y < kernel.size; ++y)
         for (int x = 0; x < kernel.size; ++x)
@@ -89,6 +80,20 @@ static bool CheckCovarianceRoundTrip(const Star::MomentMatrix& expected, double 
                   << "; measured: " << measured.xx << ", " << measured.yy << ", " << measured.xy
                   << "; tolerance: " << tolerance << std::endl;
     return valid;
+}
+
+static bool CheckCovarianceRoundTrip(const Star::MomentMatrix& expected, double tolerance)
+{
+    const auto parameters = CalculateStarMoments(expected);
+    if (!parameters || !std::isfinite(parameters->sigma) || parameters->sigma <= 0
+        || !std::isfinite(parameters->L) || !std::isfinite(parameters->theta))
+    {
+        std::cout << "No usable PSF parameters for covariance: " << expected.xx << ", " << expected.yy << ", " << expected.xy << std::endl;
+        return false;
+    }
+    const auto kernel = MakePSF(CalcKernelSize(parameters->sigma, parameters->L),
+                               parameters->L, parameters->sigma, parameters->theta);
+    return CheckPSFCovariance(kernel, expected, tolerance);
 }
 
 BEGIN_SUITE(DeconvTransform)
@@ -351,6 +356,61 @@ bool rejected = false;
 try { CalcKernelSize(std::numeric_limits<double>::max(), 0); }
 catch (const std::length_error&) { rejected = true; }
 EXPECT_TRUE(rejected);
+END_TEST
+
+BEGIN_TEST(PSFParameterPrecision)
+for (double sigma : {0.04, 0.3, 1.04, 2.037})
+    for (double angle : {0.049, -0.449, 0.7853981633974483, 1.5707963267948966})
+    {
+        const auto parameters = CalculateStarMoments(ReferenceCovariance(sigma, 6.0137, angle));
+        EXPECT_TRUE(parameters.has_value());
+        if (parameters)
+        {
+            EXPECT_NEAR(sigma, parameters->sigma, 1e-11);
+            EXPECT_NEAR(6.0137, parameters->L, 1e-11);
+            EXPECT_NEAR(angle, parameters->theta, 1e-11);
+        }
+    }
+END_TEST
+
+BEGIN_TEST(PSFCacheCovarianceApproximation)
+const auto base = ReferenceCovariance(1.04, 6.0137, 0.449);
+const auto key = CalculatePSFCacheKey(base);
+EXPECT_TRUE(key.has_value());
+if (key)
+{
+    const double step = psfCacheCovarianceStep;
+    const Star::MomentMatrix center{key->xx * step, key->yy * step, key->xy * step};
+    const Star::MomentMatrix first{center.xx - 0.49 * step, center.yy + 0.49 * step, center.xy - 0.49 * step};
+    const Star::MomentMatrix second{center.xx + 0.49 * step, center.yy - 0.49 * step, center.xy + 0.49 * step};
+    EXPECT_TRUE(CalculatePSFCacheKey(first) == key);
+    EXPECT_TRUE(CalculatePSFCacheKey(second) == key);
+    EXPECT_TRUE(std::abs(first.xx - second.xx) <= step);
+    EXPECT_TRUE(std::abs(first.yy - second.yy) <= step);
+    EXPECT_TRUE(std::abs(first.xy - second.xy) <= step);
+    const auto parameters = CalculateStarMoments(first);
+    EXPECT_TRUE(parameters.has_value());
+    if (parameters)
+    {
+        // The representative kernel uses the first matrix, rather than the rounded bin centre.
+        const auto kernel = MakePSF(CalcKernelSize(parameters->sigma, parameters->L),
+                                    parameters->L, parameters->sigma, parameters->theta);
+        EXPECT_TRUE(CheckPSFCovariance(kernel, first, 0.0001));
+        EXPECT_TRUE(CheckPSFCovariance(kernel, second, step + 0.0001));
+    }
+    EXPECT_TRUE(CalculatePSFCacheKey({center.xx + 0.51 * step, center.yy, center.xy}) != key);
+    EXPECT_TRUE(CalculatePSFCacheKey({center.xx, center.yy + 0.51 * step, center.xy}) != key);
+    EXPECT_TRUE(CalculatePSFCacheKey({center.xx, center.yy, center.xy + 0.51 * step}) != key);
+    // Covariance keys are continuous across the angle representation boundary.
+    EXPECT_TRUE(CalculatePSFCacheKey(ReferenceCovariance(1.04, 6.0137, 1.5707963267948966 - 1e-8))
+             == CalculatePSFCacheKey(ReferenceCovariance(1.04, 6.0137, -1.5707963267948966 + 1e-8)));
+}
+for (double invalid : {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), std::numeric_limits<double>::max()})
+{
+    EXPECT_TRUE(!CalculatePSFCacheKey({invalid, 1, 0}));
+    EXPECT_TRUE(!CalculatePSFCacheKey({1, invalid, 0}));
+    EXPECT_TRUE(!CalculatePSFCacheKey({1, 1, invalid}));
+}
 END_TEST
 
 END_SUITE

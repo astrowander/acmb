@@ -5,6 +5,8 @@
 #include <cmath>
 #include <cstring>
 #include <optional>
+#include <cstdint>
+#include <functional>
 
 ACMB_NAMESPACE_BEGIN
 
@@ -16,6 +18,27 @@ struct StarMoments
 
     auto operator<=>(const StarMoments& rhs) const = default;
 };
+
+// Cache approximation is separate from model estimation. Two covariances sharing
+// a key differ by at most this amount in each component (in pixel^2).
+inline constexpr double psfCacheCovarianceStep = 0.001;
+struct PSFCacheKey
+{
+    int64_t xx;
+    int64_t yy;
+    int64_t xy;
+    bool operator==(const PSFCacheKey&) const = default;
+};
+struct PSFCacheKeyHasher
+{
+    size_t operator()(const PSFCacheKey& key) const
+    {
+        return std::hash<int64_t>{}(key.xx) ^ (std::hash<int64_t>{}(key.yy) << 1)
+             ^ (std::hash<int64_t>{}(key.xy) << 2);
+    }
+};
+// Unrepresentable or nonfinite keys bypass cache reuse; they are never cast to integers.
+std::optional<PSFCacheKey> CalculatePSFCacheKey(const Star::MomentMatrix& m);
 
 struct PSF
 {

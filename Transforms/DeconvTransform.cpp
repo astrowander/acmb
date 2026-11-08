@@ -14,16 +14,21 @@ ACMB_NAMESPACE_BEGIN
 
 static constexpr double epsilon = 1e-6;
 
-struct StarMomentsHasher
+std::optional<PSFCacheKey> CalculatePSFCacheKey(const Star::MomentMatrix& m)
 {
-    std::size_t operator()(const StarMoments& moments) const
+    const auto quantize = [](double value) -> std::optional<int64_t>
     {
-        std::size_t h1 = std::hash<double>{}(moments.theta);
-        std::size_t h2 = std::hash<double>{}(moments.L);
-        std::size_t h3 = std::hash<double>{}(moments.sigma);
-        return h1 ^ (h2 << 1) ^ (h3 << 2);
-    }
-};
+        const double bin = std::round(value / psfCacheCovarianceStep);
+        // A strict limit also avoids double's rounded-up representation of INT64_MAX.
+        if (!std::isfinite(bin) || std::abs(bin) >= double(std::numeric_limits<int64_t>::max()))
+            return std::nullopt;
+        return static_cast<int64_t>(bin);
+    };
+    const auto xx = quantize(m.xx), yy = quantize(m.yy), xy = quantize(m.xy);
+    if (!xx || !yy || !xy)
+        return std::nullopt;
+    return PSFCacheKey{*xx, *yy, *xy};
+}
 
 std::optional<StarMoments> CalculateStarMoments(const Star::MomentMatrix& m)
 {
@@ -56,10 +61,6 @@ std::optional<StarMoments> CalculateStarMoments(const Star::MomentMatrix& m)
                       .sigma = std::sqrt(lambdaMin) * rootScale };
     if (!std::isfinite(res.theta) || !std::isfinite(res.L) || !std::isfinite(res.sigma))
         return std::nullopt;
-
-    res.L = round(res.L * 100.0) / 100.0;
-    res.sigma = round(res.sigma * 10.0) / 10.0;
-    res.theta = round(res.theta * 10.0) / 10.0;
 
     return res;
 }
@@ -425,7 +426,7 @@ using PositionToStarAndMomentsMap = std::unordered_map <PointD, std::pair<Star, 
 
 class PSFCache
 {
-    std::unordered_map<StarMoments, int, StarMomentsHasher> _psfIdxCache;
+    std::unordered_map<PSFCacheKey, int, PSFCacheKeyHasher> _psfIdxCache;
     std::vector<PSF> _psfCache;
     std::vector<int> _psfIndices;
     
@@ -486,7 +487,6 @@ public:
         psfBitmap->Save(psfBitmap, "F:\\Projects\\AstroCombine\\Tests\\TestFiles\\TIFF\\psf.tif");*/
 
         _psfCache.push_back(std::move(psf));
-        _psfIdxCache.insert({ moments, 0 });
         _psfIndices.assign(width * height, 0);
     }
 
@@ -541,7 +541,8 @@ public:
                     continue;
 
                 const StarMoments& moments = momentsOpt.value();
-                auto psfIt = _psfIdxCache.find(moments);
+                const auto cacheKey = CalculatePSFCacheKey(m);
+                auto psfIt = cacheKey ? _psfIdxCache.find(*cacheKey) : _psfIdxCache.end();
                 int psfIdx = -1;
 
                 if ( psfIt == _psfIdxCache.end() )
@@ -551,7 +552,10 @@ public:
 
                     psfIdx = static_cast<int>(_psfCache.size());
                     _psfCache.push_back(std::move(psf));
-                    _psfIdxCache.insert({ moments, psfIdx });
+                    // The first full-precision model in the bin is the representative.
+                    // Later hits reuse it within the documented covariance budget.
+                    if (cacheKey)
+                        _psfIdxCache.insert({ *cacheKey, psfIdx });
                 }
                 else
                 {
