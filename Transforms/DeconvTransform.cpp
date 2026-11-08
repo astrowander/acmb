@@ -459,11 +459,14 @@ public:
     {
     }
 
-    PSF GetPSF(int px) const
+    const PSF& GetPSF(int px) const
     {
         int psfIdx = _psfIndices[px];
         if ( psfIdx == -1 )
-            return PSF{};
+        {
+            static const PSF emptyPSF;
+            return emptyPSF;
+        }
 
         return _psfCache[psfIdx];
     }
@@ -643,7 +646,7 @@ class DeconvTransformImpl : public DeconvTransform
         {
             for ( int x = 0; x < width; ++x )
             {
-                PSF psf = cache.GetPSF(y * width + x);
+                const PSF& psf = cache.GetPSF(y * width + x);
 
                 const int r = psf.size / 2;
 
@@ -682,7 +685,7 @@ class DeconvTransformImpl : public DeconvTransform
         {
             for ( int x = 0; x < width; ++x )
             {
-                PSF psf = cache.GetPSF(y * width + x);
+                const PSF& psf = cache.GetPSF(y * width + x);
                 const int r = psf.size / 2;
 
                 std::array<double, channelCount> sum = {};
