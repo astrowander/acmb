@@ -1,6 +1,7 @@
 #include "test.h"
 #include "testtools.h"
 #include "../Registrator/registrator.h"
+#include <cmath>
 
 ACMB_TESTS_NAMESPACE_BEGIN
 
@@ -13,10 +14,11 @@ auto pRegistrator = std::make_unique<Registrator>(10);
 pRegistrator->Registrate(IBitmap::Create(GetPathToTestFile("PPM/IMG_4030.ppm")));
 auto stars = pRegistrator->GetStars()[0];
 
-EXPECT_EQ(173, stars.size());
+// Corrected left expansion preserves the full detected component width.
+EXPECT_EQ(296, stars.size());
 EXPECT_EQ(1.0, stars[0].luminance);
 EXPECT_EQ(151, stars[0].pixelCount);
-EXPECT_EQ((Rect{327, 229, 12, 20}), stars[0].rect);
+EXPECT_EQ((Rect{327, 229, 17, 20}), stars[0].rect);
 
 END_TEST
 
@@ -25,10 +27,10 @@ auto pRegistrator = std::make_unique<Registrator>(50);
 pRegistrator->Registrate(IBitmap::Create(GetPathToTestFile("PPM/IMG_8970.ppm")));
 auto stars = pRegistrator->GetStars()[0];
 
-EXPECT_EQ(588, stars.size());
+EXPECT_EQ(824, stars.size());
 EXPECT_EQ(127, stars[2].pixelCount);
-EXPECT_NEAR(0.32, stars[2].luminance, 0.01);
-EXPECT_EQ((Rect{254, 586, 6, 14}), stars[2].rect);
+EXPECT_NEAR(0.815386, stars[2].luminance, 0.01);
+EXPECT_EQ((Rect{254, 586, 17, 14}), stars[2].rect);
 END_TEST
 
 BEGIN_TEST(TestVertical)
@@ -36,10 +38,10 @@ auto pRegistrator = std::make_unique<Registrator>(40);
 pRegistrator->Registrate(IBitmap::Create(GetPathToTestFile("PPM/vertical.ppm")));
 auto stars = pRegistrator->GetStars()[0];
 
-EXPECT_EQ(439, stars.size());
-EXPECT_EQ(97, stars[1].pixelCount);
-EXPECT_NEAR(0.83, stars[1].luminance, 0.01);
-EXPECT_EQ((Rect{518, 115, 9, 17}), stars[1].rect);
+EXPECT_EQ(949, stars.size());
+EXPECT_EQ(176, stars[1].pixelCount);
+EXPECT_NEAR(0.789142, stars[1].luminance, 0.01);
+EXPECT_EQ((Rect{47, 481, 20, 21}), stars[1].rect);
 END_TEST
 
 BEGIN_TEST(TestMultipleTiles)
@@ -54,7 +56,7 @@ for (auto& tileStars : stars)
 {
 	sum += tileStars.size();
 }
-EXPECT_EQ(15544, sum);
+EXPECT_EQ(22204, sum);
 END_TEST
 
 BEGIN_TEST(Test1x1Bitmap)
@@ -95,6 +97,93 @@ auto f = []
 	pRegistrator->Registrate( nullptr );
 };
 ASSERT_THROWS( f, std::invalid_argument );
+END_TEST
+
+BEGIN_TEST(TestExpandLeftPreservesRightEdge)
+Rect bounds{10, 20, 5, 7};
+bounds.ExpandLeft(6);
+EXPECT_EQ((Rect{6, 20, 9, 7}), bounds);
+bounds.ExpandLeft(8);
+EXPECT_EQ((Rect{6, 20, 9, 7}), bounds);
+END_TEST
+
+BEGIN_TEST(TestConsistentMomentWeightsAndVerticalAperture)
+auto image = IBitmap::Create(48, 48, PixelFormat::Gray16);
+for (uint32_t y = 0; y < 48; ++y)
+    for (uint32_t x = 0; x < 48; ++x)
+        image->SetChannel(x, y, 0, 1000);
+for (uint32_t y = 23; y <= 25; ++y)
+    for (uint32_t x = 23; x <= 25; ++x)
+        image->SetChannel(x, y, 0, 1200);
+// Both are below the detection threshold; only the positive wing has moment weight.
+image->SetChannel(24, 28, 0, 1050);
+image->SetChannel(24, 20, 0, 950);
+Registrator detector(10, 3, 25);
+detector.Registrate(image);
+const auto& stars = detector.GetStars()[0];
+EXPECT_EQ(size_t(1), stars.size());
+if (stars.size() == 1)
+{
+    const auto& star = stars.front();
+    const double offset = 200.0 / 1850.0;
+    EXPECT_EQ((Rect{23, 23, 3, 3}), star.rect);
+    EXPECT_NEAR(24.0, star.center.x, 1e-10);
+    EXPECT_NEAR(24.0 + offset, star.center.y, 1e-10);
+    EXPECT_NEAR(1200.0 / 1850.0, star.m.xx, 1e-10);
+    EXPECT_NEAR(2000.0 / 1850.0 - offset * offset, star.m.yy, 1e-10);
+    EXPECT_NEAR(0.0, star.m.xy, 1e-10);
+}
+END_TEST
+
+BEGIN_TEST(TestRotatedGaussianMoments)
+for (double angle : {0.0, 0.6, -0.6, 1.5707963267948966})
+{
+    auto image = IBitmap::Create(96, 96, PixelFormat::Gray16);
+    const double ct = std::cos(angle), st = std::sin(angle);
+    for (uint32_t y = 0; y < 96; ++y)
+        for (uint32_t x = 0; x < 96; ++x)
+        {
+            const double dx = double(x) - 40.35, dy = double(y) - 43.6;
+            const double u = dx * ct + dy * st, v = -dx * st + dy * ct;
+            image->SetChannel(x, y, 0, uint32_t(1000 + 12000 * std::exp(-0.5 * (u * u / 9.0 + v * v / 2.25)) + 0.5));
+        }
+    Registrator detector(10, 3, 40);
+    detector.Registrate(image);
+    const auto& stars = detector.GetStars()[0];
+    // Detection can split an inclined component; measure the brightest detection.
+    EXPECT_TRUE(!stars.empty());
+    if (!stars.empty())
+    {
+        const auto& star = stars.front();
+        EXPECT_NEAR(40.35, star.center.x, 0.005);
+        EXPECT_NEAR(43.6, star.center.y, 0.005);
+        EXPECT_NEAR(9 * ct * ct + 2.25 * st * st, star.m.xx, 0.02);
+        EXPECT_NEAR(9 * st * st + 2.25 * ct * ct, star.m.yy, 0.02);
+        EXPECT_NEAR((9 - 2.25) * ct * st, star.m.xy, 0.02);
+    }
+}
+END_TEST
+
+BEGIN_TEST(TestMomentApertureAtImageBorder)
+auto image = IBitmap::Create(32, 32, PixelFormat::Gray8);
+for (uint32_t y = 0; y < 32; ++y)
+    for (uint32_t x = 0; x < 32; ++x)
+        image->SetChannel(x, y, 0, 10);
+for (uint32_t y = 0; y < 3; ++y)
+    for (uint32_t x = 0; x < 3; ++x)
+        image->SetChannel(x, y, 0, 30);
+Registrator detector(10, 3, 25);
+detector.Registrate(image);
+const auto& stars = detector.GetStars()[0];
+EXPECT_EQ(size_t(1), stars.size());
+if (stars.size() == 1)
+{
+    EXPECT_NEAR(1.0, stars[0].center.x, 1e-10);
+    EXPECT_NEAR(1.0, stars[0].center.y, 1e-10);
+    EXPECT_NEAR(2.0 / 3.0, stars[0].m.xx, 1e-10);
+    EXPECT_NEAR(2.0 / 3.0, stars[0].m.yy, 1e-10);
+    EXPECT_NEAR(0.0, stars[0].m.xy, 1e-10);
+}
 END_TEST
 
 END_SUITE

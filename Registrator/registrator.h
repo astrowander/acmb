@@ -73,38 +73,45 @@ private:
                     InspectStar(star, threshold, pData, j, i, w, h, roi);
                     if (star.rect.width >= _minStarSize && star.rect.width <= _maxStarSize && star.rect.height >= _minStarSize && star.rect.height <= _maxStarSize)
                     {
-                        star.center.x /= star.luminance;
-                        star.center.y /= star.luminance;
+                        // Pad the detected bounds equally on every side, then clip to the image.
+                        const int left = std::max(0, star.rect.x - star.rect.width);
+                        const int top = std::max(0, star.rect.y - star.rect.height);
+                        const int right = std::min(int(w), star.rect.x + 2 * star.rect.width);
+                        const int bottom = std::min(int(h), star.rect.y + 2 * star.rect.height);
+                        const double bgValue = *median;
 
-                        auto starRect = star.rect;
-                        starRect.ExpandRight(star.rect.x + 2 * star.rect.width);
-                        starRect.ExpandLeft(star.rect.x - star.rect.width);
-
+                        // Use identical nonnegative, background-subtracted weights for the
+                        // centroid, normalization and central second moments. Read the immutable
+                        // copy because detection clears pixels in the working image.
                         double sumLuminance = 0.0;
-
-                        double bgValue = *median;
-
-                        // calculate moments
-                        for ( int y = starRect.y; y < starRect.y + starRect.height; ++y )
+                        PointD weightedPosition{};
+                        for (int y = top; y < bottom; ++y)
                         {
-                            for ( int x = starRect.x; x < starRect.x + starRect.width; ++x )
+                            for (int x = left; x < right; ++x)
                             {
-                                if ( x < 0 || y < 0 || x >= w || y >= h )
-                                    continue;
-
-                                double pixelLuminance = pDataCopy[y * w + x] - bgValue;
-                                if ( pixelLuminance > 0 )
-                                {
-                                    double dx = x - star.center.x;
-                                    double dy = y - star.center.y;
-                                    star.m.xx += dx * dx * pixelLuminance;
-                                    star.m.yy += dy * dy * pixelLuminance;
-                                    star.m.xy += dx * dy * pixelLuminance;
-                                }
-                                sumLuminance += pixelLuminance;
+                                const double weight = std::max(0.0, double(pDataCopy[y * w + x]) - bgValue);
+                                sumLuminance += weight;
+                                weightedPosition.x += (x - left) * weight;
+                                weightedPosition.y += (y - top) * weight;
                             }
                         }
-
+                        if (sumLuminance <= 0.0)
+                            continue;
+                        star.center = {left + weightedPosition.x / sumLuminance,
+                                       top + weightedPosition.y / sumLuminance};
+                        star.m = {};
+                        for (int y = top; y < bottom; ++y)
+                        {
+                            for (int x = left; x < right; ++x)
+                            {
+                                const double weight = std::max(0.0, double(pDataCopy[y * w + x]) - bgValue);
+                                const double dx = x - star.center.x;
+                                const double dy = y - star.center.y;
+                                star.m.xx += dx * dx * weight;
+                                star.m.yy += dy * dy * weight;
+                                star.m.xy += dx * dy * weight;
+                            }
+                        }
                         star.m.xx /= sumLuminance;
                         star.m.yy /= sumLuminance;
                         star.m.xy /= sumLuminance;

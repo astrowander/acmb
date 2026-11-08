@@ -32,8 +32,8 @@ struct RectT
     {
         if (left < x)
         {
-            x = left;
             width += x - left;
+            x = left;
         }
     }
     /// if given value exceeds current borders, sets bottom border to given value. Otherwise does nothing
