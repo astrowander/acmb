@@ -63,7 +63,17 @@ Expected<PipelineFrame, std::string> FlatFieldWindow::GeneratePreviewFrame(bool 
 
     auto pSecondaryInputBitmap = pSecondaryInputBitmapOrErr.value()->Clone();
 
-    return pInputBitmapOrErr->WithBitmap(BitmapDivisor::Divide(pInputBitmap, { .pDivisor = pSecondaryInputBitmap, .intensity = _intensity}));
+    // Preview decoders have already debayered and scaled RGB pixels. Full-size
+    // previews can still carry RAW camera settings, unlike resized previews.
+    // Do not apply RAW black levels, channel multipliers or sensor clipping to
+    // these RGB values a second time during flat-field correction.
+    const auto camera = pInputBitmap->GetCameraSettings();
+    if (GetColorSpace(pInputBitmap->GetPixelFormat()) == ColorSpace::RGB)
+        pInputBitmap->SetCameraSettings(nullptr);
+    auto corrected = BitmapDivisor::Divide(pInputBitmap,
+        { .pDivisor = pSecondaryInputBitmap, .intensity = _intensity });
+    corrected->SetCameraSettings(camera);
+    return pInputBitmapOrErr->WithBitmap(corrected);
 }
 
 std::string FlatFieldWindow::GetWindowName() const
