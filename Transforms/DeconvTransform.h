@@ -1,6 +1,7 @@
 #pragma once
 
 #include "basetransform.h"
+#include <array>
 
 ACMB_NAMESPACE_BEGIN
 
@@ -16,6 +17,9 @@ public:
         int _iterations = 8;
         // Blend amount: 0 preserves the input, 1 applies the full restoration.
         double _intensity = 1.0;
+        // Fixed background in native channel units (Gray uses element 0; RGB uses R/G/B).
+        // Zero disables the background term; no automatic median estimation is performed.
+        std::array<double, 3> _background = {};
     };
 
 protected:

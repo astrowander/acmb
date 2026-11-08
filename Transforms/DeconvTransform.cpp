@@ -3,7 +3,6 @@
 #include "../Registrator/registrator.h"
 #include "../Geometry/delaunator.hpp"
 #include "../Geometry/triangle.h"
-#include "../Transforms/HistogramBuilder.h"
 
 #include <optional>
 #include <algorithm>
@@ -596,7 +595,7 @@ class DeconvTransformImpl : public DeconvTransform
 
     using FPImage = std::vector<double>;
 
-    static FPImage ConvertBitmapToFPImage(std::shared_ptr<Bitmap<pixelFormat>> pBitmap, const std::array<double, channelCount>& bgValues)
+    static FPImage ConvertBitmapToFPImage(std::shared_ptr<Bitmap<pixelFormat>> pBitmap)
     {
         const auto width = pBitmap->GetWidth();
         const auto height = pBitmap->GetHeight();
@@ -607,7 +606,7 @@ class DeconvTransformImpl : public DeconvTransform
             {
                 for (uint32_t c = 0; c < channelCount; ++c)
                 {
-                    image[(y * width + x) * channelCount + c] = std::max(0.0, double(pBitmap->GetChannel(x, y, c)) - bgValues[c]);
+                    image[(y * width + x) * channelCount + c] = double(pBitmap->GetChannel(x, y, c));
                 }
             }
         }
@@ -717,24 +716,20 @@ class DeconvTransformImpl : public DeconvTransform
         }
     }
 
-    static std::shared_ptr<Bitmap<pixelFormat>> LucyRichardson(std::shared_ptr<Bitmap<pixelFormat>> pObserved, const PSFCache& cache, int iterations)
+    static std::shared_ptr<Bitmap<pixelFormat>> LucyRichardson(std::shared_ptr<Bitmap<pixelFormat>> pObserved, const PSFCache& cache, int iterations, const std::array<double, 3>& background)
     {
         const int width = int(pObserved->GetWidth());
         const int height = int(pObserved->GetHeight());
 
-        auto pHistogramBuilder = HistogramBuilder::Create(pObserved);
-        pHistogramBuilder->BuildHistogram();
-
         std::array<double, channelCount> bgValues = {};
-        for ( uint32_t c = 0; c < channelCount; ++c )
-        {
-            const auto& stats = pHistogramBuilder->GetChannelStatistics(c);
-            const double median = stats.median;
-            bgValues[c] = median;
-        }
-
-        FPImage observed = ConvertBitmapToFPImage(pObserved, bgValues);
-        FPImage estimate = observed;
+        std::copy_n(background.begin(), channelCount, bgValues.begin());
+        const FPImage observed = ConvertBitmapToFPImage(pObserved);
+        FPImage estimate(observed.size());
+        // A positive seed lets samples at/below the background participate in reconstruction.
+        // One native channel unit is independent of the numerical division guard.
+        constexpr double initializationFloor = 1.0;
+        for (size_t i = 0; i < estimate.size(); ++i)
+            estimate[i] = std::max(observed[i] - bgValues[i % channelCount], initializationFloor);
         FPImage predicted;
         FPImage correction;
         FPImage ratio(width * height * channelCount, 0.0);
@@ -755,7 +750,7 @@ class DeconvTransformImpl : public DeconvTransform
                     int pixelIndex = (y * width + x) * channelCount;
                     for ( uint32_t c = 0; c < channelCount; ++c )
                     {
-                        ratio[pixelIndex + c] = observed[pixelIndex + c] / (predicted[pixelIndex + c] + epsilon);
+                        ratio[pixelIndex + c] = observed[pixelIndex + c] / std::max(predicted[pixelIndex + c] + bgValues[c], epsilon);
                     }
                 }
             }
@@ -772,7 +767,7 @@ class DeconvTransformImpl : public DeconvTransform
                     {
                         estimate[pixelIndex + c] *=
                             correction[pixelIndex + c] /
-                            (normalization[pixelIndex + c] + epsilon);
+                            std::max(normalization[pixelIndex + c], epsilon);
 
                         estimate[pixelIndex + c] = std::max(0.0, estimate[pixelIndex + c]);
                     }
@@ -780,23 +775,7 @@ class DeconvTransformImpl : public DeconvTransform
             }
         }
 
-        auto res =  ConvertFPImageToBitmap(estimate, width, height, bgValues);
-
-        for ( uint32_t i = 0; i < height; ++i )
-        {
-            ChannelType* pSrcScanline = pObserved->GetScanline(i);
-            ChannelType* pDstScanline = res->GetScanline(i);
-            for ( uint32_t j = 0; j < width; ++j )
-            {
-                for ( uint32_t c = 0; c < channelCount; ++c )
-                {
-                    if ( estimate[(i * width + j) * channelCount + c] < epsilon )
-                        pDstScanline[j * channelCount + c] = pSrcScanline[j * channelCount + c];
-                }
-            }
-        }
-
-        return res;
+        return ConvertFPImageToBitmap(estimate, width, height, bgValues);
     }
 
 public:
@@ -874,7 +853,7 @@ public:
             psfCache.GenerateFromOneStar(stars.front(), *moments, width, height);
         }
 
-        auto restored = LucyRichardson(pSrcBitmap, psfCache, _settings._iterations);
+        auto restored = LucyRichardson(pSrcBitmap, psfCache, _settings._iterations, _settings._background);
         for (uint32_t y = 0; y < height; ++y)
         {
             auto src = pSrcBitmap->GetScanline(y);
@@ -894,6 +873,10 @@ public:
             || _settings._iterations < 0 || !std::isfinite(_settings._intensity)
             || _settings._intensity < 0.0 || _settings._intensity > 1.0)
             throw std::invalid_argument("DeconvTransform: invalid settings");
+        for (double background : _settings._background)
+            if (!std::isfinite(background) || background < 0.0
+                || background > double(std::numeric_limits<ChannelType>::max()))
+                throw std::invalid_argument("DeconvTransform: background outside channel range");
         if (_pSrcBitmap && _pSrcBitmap->GetPixelFormat() != pixelFormat)
             throw std::invalid_argument("DeconvTransform: incompatible source pixel format");
     }
@@ -960,6 +943,8 @@ DeconvTransform::Settings DeconvTransform::Interpolate(const Settings& a, const 
     result._maxStarSize = static_cast<int>(std::round(std::lerp(double(a._maxStarSize), double(b._maxStarSize), t)));
     result._iterations = static_cast<int>(std::round(std::lerp(double(a._iterations), double(b._iterations), t)));
     result._intensity = a._intensity + (b._intensity - a._intensity) * t;
+    for (size_t c = 0; c < result._background.size(); ++c)
+        result._background[c] = std::lerp(a._background[c], b._background[c], t);
     return result;
 }
 
