@@ -32,8 +32,19 @@ void Registrator::Registrate(std::shared_ptr<IBitmap> pBitmap)
 {
     if ( !pBitmap )
         throw std::invalid_argument( "pBitmap is null" );
+    const Rect area{0, 0, int(pBitmap->GetWidth()), int(pBitmap->GetHeight())};
+    Registrate(std::move(pBitmap), area);
+}
 
-    auto [hTileCount, vTileCount] = GetTileCounts( pBitmap->GetWidth(), pBitmap->GetHeight() );
+void Registrator::Registrate(std::shared_ptr<IBitmap> pBitmap, Rect area)
+{
+    if (!pBitmap)
+        throw std::invalid_argument("pBitmap is null");
+    if (!area.IsValid() || area.x < 0 || area.y < 0 ||
+        area.x > int(pBitmap->GetWidth()) - area.width || area.y > int(pBitmap->GetHeight()) - area.height)
+        throw std::invalid_argument("Star detection area must be inside the image");
+
+    const auto [hTileCount, vTileCount] = GetTileCounts(area.width, area.height);
     
     _stars.clear();
     _stars.resize(hTileCount * vTileCount);
@@ -57,28 +68,23 @@ void Registrator::Registrate(std::shared_ptr<IBitmap> pBitmap)
 
     _pBitmapCopy = _pBitmap->Clone();
 
-    oneapi::tbb::parallel_for( oneapi::tbb::blocked_range<int>( 0, hTileCount * vTileCount ), [this] ( const oneapi::tbb::blocked_range<int>& range )
+    oneapi::tbb::parallel_for( oneapi::tbb::blocked_range<int>( 0, hTileCount * vTileCount ), [this, area, hTileCount] ( const oneapi::tbb::blocked_range<int>& range )
     {
-        const auto w = tileSize;
-        const auto h = tileSize;
-
-        auto [hTileCount, vTileCount] = GetTileCounts( _pBitmap->GetWidth(), _pBitmap->GetHeight() );
-
         for ( int i = range.begin(); i < range.end(); ++i )
         {
-            const auto y = i / hTileCount;
-            const auto x = i % hTileCount;
-
-            Rect roi{ int( x * w ), int( y * h ), int( ( x < hTileCount - 1 ) ? w : _pBitmap->GetWidth() - x * w ), int( ( y < vTileCount - 1 ) ? h : _pBitmap->GetHeight() - y * h ) };
+            const int x = int(i % hTileCount) * int(tileSize);
+            const int y = int(i / hTileCount) * int(tileSize);
+            const Rect roi{area.x + x, area.y + y,
+                std::min(int(tileSize), area.width - x), std::min(int(tileSize), area.height - y)};
 
             std::vector<Star> tileStars;
             if ( BytesPerChannel( _pBitmap->GetPixelFormat() ) == 1 )
             {
-                tileStars = Registrate<PixelFormat::Gray8>( roi );
+                tileStars = Registrate<PixelFormat::Gray8>(roi, area);
             }
             else
             {
-                tileStars = Registrate<PixelFormat::Gray16>( roi );
+                tileStars = Registrate<PixelFormat::Gray16>(roi, area);
             }
 
             SortStars( tileStars );

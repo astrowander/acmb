@@ -7,6 +7,27 @@ ACMB_TESTS_NAMESPACE_BEGIN
 
 BEGIN_SUITE(Registrator)
 
+BEGIN_TEST(SelectedAreaLimitsThresholdAndStarPixels)
+    auto image = std::make_shared<Bitmap<PixelFormat::Gray8>>(40, 40);
+    std::fill(image->GetData().begin(), image->GetData().end(), 200);
+    const Rect area{12, 14, 15, 15};
+    for (int y = area.y; y < area.GetBottom(); ++y)
+        for (int x = area.x; x < area.GetRight(); ++x)
+            image->SetChannel(x, y, 0, x < 17 && y >= 18 && y < 23 ? 100 : 20);
+
+    Registrator registrator(25);
+    registrator.Registrate(image, area);
+    const auto& stars = registrator.GetStars().at(0);
+    EXPECT_EQ(stars.size(), 1u);
+    if (stars.size() == 1)
+    {
+        EXPECT_EQ(stars[0].rect, (Rect{12, 18, 5, 5}));
+        EXPECT_EQ(stars[0].pixelCount, 25u);
+        EXPECT_NEAR(stars[0].center.x, 14.0, 0.001);
+        EXPECT_NEAR(stars[0].center.y, 20.0, 0.001);
+    }
+END_TEST
+
 BEGIN_TEST(BasicTest)
 
 auto pRegistrator = std::make_unique<Registrator>(10);

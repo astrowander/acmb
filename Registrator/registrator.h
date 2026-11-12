@@ -33,13 +33,15 @@ public:
     Registrator( double threshold, uint32_t _minStarSize = 5, uint32_t _maxStarSize = 25);
     /// Detects stars in the given image
     void Registrate(std::shared_ptr<IBitmap> pBitmap);
+    /// Detects stars inside a rectangle and returns positions in image coordinates.
+    void Registrate(std::shared_ptr<IBitmap> pBitmap, Rect area);
     /// Returns list of detected stars
     const std::vector<std::vector<Star>>& GetStars() const;   
     
 private:
 
     template <PixelFormat pixelFormat>
-    std::vector<Star> Registrate(Rect roi)
+    std::vector<Star> Registrate(Rect roi, Rect area)
     {
         std::vector<Star> res;
 
@@ -78,7 +80,7 @@ private:
                         star.center.y /= star.luminance;
                         // Keep the detection centroid when the signed moment estimate is
                         // unreliable. Zero moments mark it unusable for PSF estimation.
-                        MeasureStarMoments(star, pDataCopy, int(w), int(h), double(*median));
+                        MeasureStarMoments(star, pDataCopy, int(w), area, double(*median));
 
                         res.push_back(star);
                     }                   
@@ -91,12 +93,12 @@ private:
     }
 
     template<typename ChannelType>
-    static void MeasureStarMoments(Star& star, const ChannelType* data, int width, int height, double background)
+    static void MeasureStarMoments(Star& star, const ChannelType* data, int width, Rect area, double background)
     {
-        const int left = std::max(0, star.rect.x - star.rect.width);
-        const int top = std::max(0, star.rect.y - star.rect.height);
-        const int right = std::min(width, star.rect.x + 2 * star.rect.width);
-        const int bottom = std::min(height, star.rect.y + 2 * star.rect.height);
+        const int left = std::max(area.x, star.rect.x - star.rect.width);
+        const int top = std::max(area.y, star.rect.y - star.rect.height);
+        const int right = std::min(area.GetRight(), star.rect.x + 2 * star.rect.width);
+        const int bottom = std::min(area.GetBottom(), star.rect.y + 2 * star.rect.height);
         double flux = 0.0, absoluteFlux = 0.0;
         PointD weightedPosition{};
         star.m = {};

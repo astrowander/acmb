@@ -10,21 +10,6 @@
 
 ACMB_GUI_NAMESPACE_BEGIN
 
-namespace
-{
-    Rect ClampCropRect(Rect rect, const Size& imageSize)
-    {
-        if ( imageSize.width <= 0 || imageSize.height <= 0 )
-            return rect;
-
-        rect.width = std::clamp(rect.width, 1, imageSize.width);
-        rect.height = std::clamp(rect.height, 1, imageSize.height);
-        rect.x = std::clamp(rect.x, 0, imageSize.width - rect.width);
-        rect.y = std::clamp(rect.y, 0, imageSize.height - rect.height);
-        return rect;
-    }
-}
-
 CropWindow::CropWindow(  )
 : PipelineElementWindow( "Crop" )
 , SettingsInterpolationUser<CropTransform>( this, { 0, 0, 10000, 10000 })
@@ -154,31 +139,9 @@ void CropWindow::DrawOnPreviewImage(ImDrawList* pDrawList, ImVec2 topLeftPos, Im
     if (!input)
         return;
     auto origSize = input->GetBitmapSize();
-    if ( !origSize )
+    if (!origSize || origSize->width <= 0 || origSize->height <= 0)
         return;
-
-    ImVec2 scale = 
-    {
-        previewSize.x / float( origSize->width ),
-        previewSize.y / float( origSize->height )
-    };
-
-    RectF rectToDraw
-    {
-        .x = topLeftPos.x + _dstRect.x * scale.x,
-        .y = topLeftPos.y + _dstRect.y * scale.y,
-        .width = _dstRect.width * scale.x,
-        .height = _dstRect.height * scale.y
-    };
-
-    pDrawList->AddRect( 
-        ImVec2{ rectToDraw.x, rectToDraw.y },
-        ImVec2{ rectToDraw.x + rectToDraw.width, rectToDraw.y + rectToDraw.height },
-        IM_COL32( 255, 0, 0, 255 ),
-        0.0f,
-        ImDrawFlags_RoundCornersNone,
-        3.0f
-    );
+    DrawCropRectOutline(pDrawList, _dstRect, *origSize, topLeftPos, previewSize);
 }
 
 bool CropWindow::DrawPreviewInteraction(ImVec2 topLeftPos, ImVec2 previewSize)

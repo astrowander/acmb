@@ -1,10 +1,30 @@
 #pragma once
 #include "imgui.h"
+#include "../Geometry/rect.h"
 #include <algorithm>
 #include <cmath>
 
 namespace acmb::gui
 {
+inline Rect ClampCropRect(Rect rect, const Size& imageSize)
+{
+    if (imageSize.width <= 0 || imageSize.height <= 0)
+        return rect;
+    rect.width = std::clamp(rect.width, 1, imageSize.width);
+    rect.height = std::clamp(rect.height, 1, imageSize.height);
+    rect.x = std::clamp(rect.x, 0, imageSize.width - rect.width);
+    rect.y = std::clamp(rect.y, 0, imageSize.height - rect.height);
+    return rect;
+}
+
+inline void DrawCropRectOutline(ImDrawList* drawList, Rect rect, Size imageSize, ImVec2 topLeft, ImVec2 previewSize)
+{
+    const ImVec2 scale{previewSize.x / imageSize.width, previewSize.y / imageSize.height};
+    drawList->AddRect({topLeft.x + rect.x * scale.x, topLeft.y + rect.y * scale.y},
+        {topLeft.x + rect.GetRight() * scale.x, topLeft.y + rect.GetBottom() * scale.y},
+        IM_COL32(255, 0, 0, 255), 0.0f, ImDrawFlags_RoundCornersNone, 3.0f);
+}
+
 // Rectangles use image coordinates; handle hit areas use screen coordinates.
 template<class Rectangle, class ImageSize>
 bool DrawCropBorderHandles(Rectangle& rect, Rectangle& dragStartRect, const ImageSize& imageSize,

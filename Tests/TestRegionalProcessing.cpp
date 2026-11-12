@@ -5,6 +5,47 @@
 
 ACMB_TESTS_NAMESPACE_BEGIN
 BEGIN_SUITE(RegionalProcessing)
+BEGIN_TEST(StackerProbeUsesSizeLimitsAndMask)
+    auto image = IBitmap::Create(40, 40, PixelFormat::Gray8);
+    auto mask = IBitmap::Create(40, 40, PixelFormat::Gray16);
+    for (uint32_t y = 0; y < 40; ++y)
+        for (uint32_t x = 0; x < 40; ++x)
+        {
+            image->SetChannel(x, y, 0, 20);
+            mask->SetChannel(x, y, 0, y < 20 ? 65535 : 0);
+        }
+
+    for (uint32_t y = 0; y < 7; ++y)
+        for (uint32_t x = 0; x < 7; ++x)
+        {
+            if (x < 5 && y < 5)
+                image->SetChannel(8 + x, 8 + y, 0, 180);
+            image->SetChannel(25 + x, 25 + y, 0, 180);
+        }
+
+    gui::RegionalStackSettings settings;
+    const gui::PipelineFrame unmasked{image, nullptr};
+    const gui::PipelineFrame masked{image, mask};
+    EXPECT_EQ(gui::FindStackerStars(unmasked, settings, false).size(), 2u);
+    EXPECT_EQ(gui::FindStackerStars(masked, settings, false).size(), 1u);
+    EXPECT_EQ(gui::FindStackerStars(masked, settings, true).size(), 1u);
+    const Rect groundArea{20, 20, 20, 20};
+    EXPECT_EQ(gui::FindStackerStars(unmasked, settings, false, groundArea).size(), 1u);
+    EXPECT_TRUE(gui::FindStackerStars(masked, settings, false, groundArea).empty());
+    const auto groundStars = gui::FindStackerStars(masked, settings, true, groundArea);
+    EXPECT_EQ(groundStars.size(), 1u);
+    if (groundStars.size() == 1)
+    {
+        EXPECT_NEAR(groundStars[0].center.x, 28.0, 0.001);
+        EXPECT_NEAR(groundStars[0].center.y, 28.0, 0.001);
+    }
+    settings.maxStarSize = 6;
+    EXPECT_TRUE(gui::FindStackerStars(masked, settings, true).empty());
+    settings.maxStarSize = 7;
+    settings.minStarSize = 6;
+    EXPECT_TRUE(gui::FindStackerStars(masked, settings, false).empty());
+END_TEST
+
 BEGIN_TEST(BlendUsesBothSettingsAndFeatherWithoutMutatingInputs)
     auto sky=IBitmap::Create(3,1,PixelFormat::RGB48);
     auto ground=IBitmap::Create(3,1,PixelFormat::RGB48);

@@ -11,6 +11,31 @@ ACMB_TESTS_NAMESPACE_BEGIN
 
 BEGIN_SUITE(Stacker)
 
+BEGIN_TEST(TestSimpleStackerTranslation)
+
+    const auto makeFrame = []( int offset, uint32_t starValue )
+    {
+        auto bitmap = std::make_shared<Bitmap<PixelFormat::Gray8>>( 64, 64 );
+        std::fill( bitmap->GetData().begin(), bitmap->GetData().end(), 20 );
+        for ( const auto& center : {Point{12, 12}, Point{36, 17}, Point{22, 43}} )
+            for ( int y = -2; y <= 2; ++y )
+                for ( int x = -2; x <= 2; ++x )
+                    bitmap->SetChannel( center.x + offset + x, center.y + y, 0, starValue );
+        return bitmap;
+    };
+
+    auto reference = makeFrame( 0, 100 );
+    SimpleStacker stacker( *reference );
+    stacker.AddBitmap( reference );
+    stacker.AddBitmap( makeFrame( 8, 180 ) );
+
+    auto result = stacker.GetResult();
+    EXPECT_EQ( 140u, result->GetChannel( 12, 12, 0 ) );
+    EXPECT_EQ( 20u, result->GetChannel( 20, 12, 0 ) );
+    EXPECT_EQ( 20u, result->GetChannel( 63, 12, 0 ) );
+
+END_TEST
+
 BEGIN_TEST(TestStackingWithoutAlignment)
 
     std::vector<Pipeline> pipelines;

@@ -4,7 +4,6 @@
 #include "../Core/log.h"
 #include "../Geometry/delaunator.hpp"
 #include "../Transforms/DebayerTransform.h"
-#include "../Transforms/AffineTransform.h"
 #include <tbb/blocked_range.h>
 #include <tbb/parallel_for.h>
 
@@ -116,40 +115,50 @@ void IStacker::AddBitmaps( const std::vector<Pipeline>& pipelines )
 }*/
 
 template<PixelFormat pixelFormat>
-void AddBitmapInternal( std::shared_ptr <Bitmap <pixelFormat>> pBitmap, std::vector<float>& means, std::vector<float>& devs, std::vector<uint16_t>& counts )
+void AddBitmapInternal( const Bitmap<pixelFormat>& bitmap, const agg::trans_affine* referenceToSource,
+                        std::vector<float>& means, std::vector<float>& devs, std::vector<uint16_t>& counts )
 {
-if ( !pBitmap )
-        throw std::invalid_argument( "no bitmap" );
+    using ChannelType = typename PixelFormatTraits<pixelFormat>::ChannelType;
+    constexpr auto channelCount = PixelFormatTraits<pixelFormat>::channelCount;
+    const auto width = bitmap.GetWidth();
+    const auto height = bitmap.GetHeight();
 
-using ChannelType = typename PixelFormatTraits<pixelFormat>::ChannelType;
-static const uint32_t channelCount = PixelFormatTraits<pixelFormat>::channelCount;
-
-oneapi::tbb::parallel_for( oneapi::tbb::blocked_range<uint32_t>( 0u, pBitmap->GetHeight() ), [&]( const oneapi::tbb::blocked_range<uint32_t>& range )
-{
-
-    for ( uint32_t i = range.begin(); i < range.end(); ++i )
-    {        
-        for ( uint32_t j = 0; j < pBitmap->GetWidth() * channelCount; ++j )
+    oneapi::tbb::parallel_for( oneapi::tbb::blocked_range<uint32_t>( 0u, height ), [&]( const auto& rows )
+    {
+        for ( uint32_t y = rows.begin(); y < rows.end(); ++y )
         {
-            const auto index = i * pBitmap->GetWidth() * channelCount + j;
-            auto& mean = means[index];
-
-            auto& dev = devs[index];
-            auto& n = counts[index];
-            auto& channel = pBitmap->GetScanline( 0 )[index];
-
-            const auto sigma = sqrt( dev );
-            const auto kappa = 3.0;
-
-            if ( n <= 5 || fabs( mean - channel ) < kappa * sigma )
+            for ( uint32_t x = 0; x < width; ++x )
             {
-                dev = n * (dev + (channel - mean) * (channel - mean) / (n + 1)) / (n + 1);
-                mean = std::clamp( (n * mean + channel) / (n + 1), 0.0f, static_cast< float >(std::numeric_limits<ChannelType>::max()) );
-                ++n;
+                PointD source{ double( x ), double( y ) };
+                if ( referenceToSource )
+                {
+                    referenceToSource->transform( &source.x, &source.y );
+                    if ( source.x < 0 || source.x > width - 1 || source.y < 0 || source.y > height - 1 )
+                        continue;
+                }
+
+                const size_t pixel = (size_t( y ) * width + x) * channelCount;
+                for ( uint32_t ch = 0; ch < channelCount; ++ch )
+                {
+                    const auto index = pixel + ch;
+                    const float sample = referenceToSource
+                        ? bitmap.GetInterpolatedChannel( float( source.x ), float( source.y ), ch )
+                        : float( bitmap.GetChannel( x, y, ch ) );
+                    auto& mean = means[index];
+                    auto& dev = devs[index];
+                    auto& count = counts[index];
+                    const float delta = sample - mean;
+
+                    if ( count <= 5 || std::abs( delta ) <= 3 * std::sqrt( dev ) )
+                    {
+                        dev = count * (dev + delta * delta / (count + 1)) / (count + 1);
+                        mean = std::clamp( mean + delta / (count + 1), 0.0f, float( std::numeric_limits<ChannelType>::max() ) );
+                        ++count;
+                    }
+                }
             }
         }
-    }
-} );
+    } );
 }
 
 template<PixelFormat pixelFormat>
@@ -189,45 +198,50 @@ SimpleStacker::SimpleStacker( const ImageParams& imageParams )
 
 void SimpleStacker::AddBitmap( Pipeline pipeline )
 {
-    IStacker::AddBitmap( pipeline );
-
     Log( pipeline.GetFileName() + " in process" );
-    if ( pipeline.GetFinalParams()->GetPixelFormat() == PixelFormat::Bayer16 )
+    const auto finalParams = pipeline.GetFinalParams();
+    if ( finalParams && finalParams->GetPixelFormat() == PixelFormat::Bayer16 )
         pipeline.AddTransform<DebayerTransform>( pipeline.GetCameraSettings() );
+    IStacker::AddBitmap( pipeline );
 
     auto pBitmap = pipeline.RunAndGetBitmap();
     Log( pipeline.GetFileName() + " is read" );
 
-    auto pRegistrator = std::make_shared<Registrator>( _threshold, _minStarSize, _maxStarSize );
-    pRegistrator->Registrate( pBitmap );
+    Registrator registrator( _threshold, _minStarSize, _maxStarSize );
+    registrator.Registrate( pBitmap );
     std::vector<Star> planarStars;
-    for ( const auto& starVector : pRegistrator->GetStars() )
+    for ( const auto& starVector : registrator.GetStars() )
     {
         planarStars.insert( planarStars.end(), starVector.begin(), starVector.end() );
     }
 
+    agg::trans_affine referenceToSource;
+    const agg::trans_affine* mapping = nullptr;
     if ( !aligner_ )
     {
-        aligner_ = std::make_unique<FastAligner>( planarStars );        
-        
+        aligner_ = std::make_unique<FastAligner>( planarStars );
     }
     else
     {
         aligner_->Align( planarStars, true );
-        const auto transform = aligner_->GetTransform();
-        pBitmap = AffineTransform::ApplyTransform( pBitmap, {.transform = transform} );
+        if ( aligner_->GetMatches().size() < 3 )
+            throw std::runtime_error( "Cannot align simple stack: fewer than three matching stars" );
+
+        referenceToSource = aligner_->GetTransform();
+        referenceToSource.invert();
+        mapping = &referenceToSource;
     }
 
     switch ( _pixelFormat )
     {
         case PixelFormat::Gray8:
-            return AddBitmapInternal<PixelFormat::Gray8>( std::static_pointer_cast< Bitmap<PixelFormat::Gray8> >(pBitmap), _means, _devs, _counts );
+            return AddBitmapInternal( static_cast<const Bitmap<PixelFormat::Gray8>&>( *pBitmap ), mapping, _means, _devs, _counts );
         case PixelFormat::Gray16:
-            return AddBitmapInternal<PixelFormat::Gray16>( std::static_pointer_cast< Bitmap<PixelFormat::Gray16> >(pBitmap), _means, _devs, _counts );
+            return AddBitmapInternal( static_cast<const Bitmap<PixelFormat::Gray16>&>( *pBitmap ), mapping, _means, _devs, _counts );
         case PixelFormat::RGB24:
-            return AddBitmapInternal<PixelFormat::RGB24>( std::static_pointer_cast< Bitmap<PixelFormat::RGB24> >(pBitmap), _means, _devs, _counts );
+            return AddBitmapInternal( static_cast<const Bitmap<PixelFormat::RGB24>&>( *pBitmap ), mapping, _means, _devs, _counts );
         case PixelFormat::RGB48:
-            return AddBitmapInternal<PixelFormat::RGB48>( std::static_pointer_cast< Bitmap<PixelFormat::RGB48> >(pBitmap), _means, _devs, _counts );
+            return AddBitmapInternal( static_cast<const Bitmap<PixelFormat::RGB48>&>( *pBitmap ), mapping, _means, _devs, _counts );
         default:
             throw std::invalid_argument( "unsupported pixel format" );
     }

@@ -9,21 +9,38 @@ class StackerWindow : public PipelineElementWindow
 {
     mutable std::recursive_mutex _settingsMutex;
     std::mutex _stackMutex;
-    StackMode _stackMode = StackMode::Light;
-    StackMode _groundMode = StackMode::LightNoAlign;
-    float _groundThreshold = 25;
+    RegionalStackSettings _skySettings;
+    RegionalStackSettings _groundSettings{StackMode::LightNoAlign};
     bool _hasGroundSettings = false;
     bool _editingGround = false;
-    void DrawSettingsControls(StackMode& mode, float& threshold);
+    bool _useStarProbeArea = false;
+    bool _highlightFoundStars = false;
+    Rect _starProbeArea{0, 0, 65535, 65535};
+    Rect _starProbeDragStart;
+    AsyncWorker _starProbe;
+    std::shared_ptr<PreviewCacheGeneration> _probeGeneration;
+    struct StarProbeResult
+    {
+        Size imageSize;
+        std::vector<Star> stars;
+    };
+    std::shared_ptr<StarProbeResult> _probeResult;
+    bool _probeGround = false;
+
+    RegionalStackSettings GetGroundSettings() const;
+    void DrawSettingsControls(RegionalStackSettings& settings, bool ground);
+    void DrawStarProbe(const RegionalStackSettings& settings, bool ground);
+    bool HasCurrentStarProbe() const;
+    bool HasStarAlignment() const;
+    bool IsStarProbeAreaVisible() const;
+    void DrawOnPreviewImage(ImDrawList* drawList, ImVec2 topLeft, ImVec2 previewSize) override;
+    bool DrawPreviewInteraction(ImVec2 topLeft, ImVec2 previewSize) override;
     PixelFormat GetOutputPixelFormat(PixelFormat input) const override
     {
         std::lock_guard lock(_settingsMutex);
-        const auto groundMode = _hasGroundSettings ? _groundMode :
-            ((_stackMode == StackMode::Light || _stackMode == StackMode::Simple) ? StackMode::LightNoAlign : _stackMode);
-        return input == PixelFormat::Bayer16 && (_stackMode != StackMode::DarkOrFlat ||
-            (HasInputSkyGroundMask() && groundMode != StackMode::DarkOrFlat)) ? PixelFormat::RGB48 : input;
+        return input == PixelFormat::Bayer16 && (_skySettings.mode != StackMode::DarkOrFlat ||
+            (HasInputSkyGroundMask() && GetGroundSettings().mode != StackMode::DarkOrFlat)) ? PixelFormat::RGB48 : input;
     }
-    float _threshold = 25.0f;
 
     virtual Expected<PipelineFrame, std::string> RunTask( size_t i ) override;
     virtual IBitmapPtr ProcessBitmapFromPrimaryInput( IBitmapPtr, size_t ) override { return nullptr; }

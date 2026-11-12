@@ -12,6 +12,28 @@ namespace acmb::gui
 {
 namespace
 {
+std::vector<std::vector<Star>> DetectStackerStars(const PipelineFrame& frame, double threshold,
+    uint32_t minStarSize, uint32_t maxStarSize, bool ground, std::optional<Rect> area = std::nullopt)
+{
+    Registrator registrator(threshold,minStarSize,maxStarSize);
+    if (area)
+        registrator.Registrate(frame.bitmap, *area);
+    else
+        registrator.Registrate(frame.bitmap);
+    auto stars=registrator.GetStars();
+    if(frame.skyMask) {
+        for(auto& tile:stars) {
+            std::erase_if(tile,[&](const Star& star) {
+                const int x=std::clamp(int(std::lround(star.center.x)),0,int(frame.bitmap->GetWidth())-1);
+                const int y=std::clamp(int(std::lround(star.center.y)),0,int(frame.bitmap->GetHeight())-1);
+                const auto sky=frame.skyMask->GetChannel(x,y,0);
+                return ground ? sky>=32768 : sky<32768;
+            });
+        }
+    }
+    return stars;
+}
+
 class RegionAccumulator : public BaseStacker
 {
     bool _ground;
@@ -28,18 +50,9 @@ class RegionAccumulator : public BaseStacker
         return _ground ? 1-sky : sky;
     }
     std::vector<std::vector<Star>> DetectStars(IBitmapPtr bitmap) {
-        Registrator registrator(_threshold,_minStarSize,_maxStarSize);
-        registrator.Registrate(bitmap);
-        auto stars = registrator.GetStars();
+        auto stars=DetectStackerStars({bitmap,_mask},_threshold,_minStarSize,_maxStarSize,_ground);
         size_t count=0;
-        for (auto& tile: stars) {
-            std::erase_if(tile,[&](const Star& star) {
-                const int x=std::clamp(int(std::lround(star.center.x)),0,int(_width)-1);
-                const int y=std::clamp(int(std::lround(star.center.y)),0,int(_height)-1);
-                return Coverage(x,y)<0.5;
-            });
-            count+=tile.size();
-        }
+        for(const auto& tile:stars) count+=tile.size();
         if(count<3) throw std::runtime_error(std::string("Not enough stars to align the ")+(_ground?"ground":"sky")+
             ". Choose Light (w/o alignment) for that region.");
         return stars;
@@ -97,6 +110,8 @@ public:
         const std::function<bool()>& isCanceled)
         :BaseStacker(params,settings.mode),_ground(ground),_isCanceled(isCanceled) {
         _threshold=settings.threshold;
+        _minStarSize=settings.minStarSize;
+        _maxStarSize=settings.maxStarSize;
         const size_t size=size_t(_width)*_height*ChannelCount(_pixelFormat);
         _values.resize(size); _weights.resize(size); _variances.resize(size); _counts.resize(size);
     }
@@ -160,6 +175,16 @@ public:
         return output;
     }
 };
+}
+
+std::vector<Star> FindStackerStars(const PipelineFrame& frame, const RegionalStackSettings& settings, bool ground,
+    std::optional<Rect> area)
+{
+    frame.Validate();
+    std::vector<Star> stars;
+    for(const auto& tile:DetectStackerStars(frame,settings.threshold,settings.minStarSize,settings.maxStarSize,ground,area))
+        stars.insert(stars.end(), tile.begin(), tile.end());
+    return stars;
 }
 
 PipelineFrame StackRegionalFrames(size_t count,const std::function<PipelineFrame(size_t)>& readFrame,
