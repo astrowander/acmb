@@ -2,5 +2,5 @@
 
 int main()
 {
-    acmb::tests::TestRunner::RunAllTests();
+    return acmb::tests::TestRunner::RunAllTests() ? 0 : 1;
 }

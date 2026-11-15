@@ -72,8 +72,9 @@ BEGIN_TEST(TestCorruptedFile)
 
 auto f = []()
 {
-	auto pDecoder = std::make_unique<RawDecoder>();
-	pDecoder->Attach(GetPathToTestFile("RAW/corrupted.CR2"));
+	RawDecoder decoder;
+	decoder.Attach(GetPathToTestFile("RAW/corrupted.CR2"));
+	decoder.ReadBitmap();
 };
 
 ASSERT_THROWS(f, std::runtime_error);

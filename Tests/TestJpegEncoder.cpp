@@ -4,6 +4,7 @@
 #include "../Codecs/JPEG/JpegEncoder.h"
 #include "../Core/bitmap.h"
 #include <filesystem>
+#include <sstream>
 #include "stdio.h"
 
 ACMB_TESTS_NAMESPACE_BEGIN
@@ -35,7 +36,8 @@ BEGIN_TEST( TestExtended )
     {
         auto pBitmap = IBitmap::Create( 100, 100, PixelFormat::RGB48 );
         JpegEncoder jpegEncoder;
-        jpegEncoder.Attach( GetPathToPattern( "JpegEncoder/TestExtended.jpeg" ) );
+        jpegEncoder.Attach( std::make_shared<std::ostringstream>() );
+        jpegEncoder.WriteBitmap( pBitmap );
     };
 
     ASSERT_THROWS( f, std::invalid_argument );

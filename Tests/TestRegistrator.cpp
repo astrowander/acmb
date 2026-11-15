@@ -83,18 +83,10 @@ END_TEST
 BEGIN_TEST(Test1x1Bitmap)
 auto pRegistrator = std::make_unique<Registrator>(25);
 pRegistrator->Registrate(IBitmap::Create(1, 1, PixelFormat::RGB24));
-EXPECT_EQ(0, pRegistrator->GetStars()[0].size());
-END_TEST
-
-BEGIN_TEST(Test1x1BitmapMultipleTiles)
-auto f = []()
-{
-	auto pRegistrator = std::make_unique<Registrator>(25);
-	pRegistrator->Registrate(IBitmap::Create(1, 1, PixelFormat::RGB24));
-};
-
-ASSERT_THROWS(f, std::invalid_argument);
-
+	const auto& stars = pRegistrator->GetStars();
+	EXPECT_EQ(size_t{1}, stars.size());
+	if (!stars.empty())
+		EXPECT_TRUE(stars.front().empty());
 END_TEST
 
 BEGIN_TEST(TestBlackBitmap)

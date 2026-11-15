@@ -54,8 +54,9 @@ ASSERT_THROWS(f, std::invalid_argument);
 END_TEST
 
 BEGIN_TEST(TestZeroSize)
-	auto f = []() {BinningTransform::Create(IBitmap::Create(100, 100, PixelFormat::Gray8), { 3, 3 }); };
-	ASSERT_THROWS(f, std::invalid_argument);
+    auto bitmap = IBitmap::Create(100, 100, PixelFormat::Gray8);
+    ASSERT_THROWS([&] { BinningTransform::Create(bitmap, {0, 3}); }, std::invalid_argument);
+    ASSERT_THROWS([&] { BinningTransform::Create(bitmap, {3, 0}); }, std::invalid_argument);
 END_TEST
 
 BEGIN_TEST( TestNullArg )

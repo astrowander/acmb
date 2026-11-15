@@ -206,7 +206,7 @@ std::shared_ptr<IBitmap> RawDecoder::ReadBitmap()
 		throw std::runtime_error("RawDecoder is detached");
 
 	auto ret = _pLibRaw->unpack();
-	if (ret != LIBRAW_SUCCESS)
+	if (ret != LIBRAW_SUCCESS || _pLibRaw->error_count() != 0)
 	{
 		throw std::runtime_error("raw processing error");
 	}

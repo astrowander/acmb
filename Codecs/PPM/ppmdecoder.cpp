@@ -19,20 +19,16 @@ void PpmDecoder::Attach(std::shared_ptr<std::istream> pStream)
 
     auto pStringStream = ReadLine();
     char magicNumber[2];
-    pStringStream->read(magicNumber, 2);
-
-    if (magicNumber[0] != 'P')
+    if (!pStringStream->read(magicNumber, 2) || magicNumber[0] != 'P')
         throw std::runtime_error("file is corrupted");
 
     pStringStream = ReadLine();
 
-    *pStringStream >> _width;
-    *pStringStream >> _height;
+    if (!(*pStringStream >> _width >> _height) || _width == 0 || _height == 0)
+        throw std::runtime_error("invalid PPM dimensions");
 
     pStringStream = ReadLine();
-    *pStringStream >> _maxval;
-
-    if (_maxval > 65535)
+    if (!(*pStringStream >> _maxval) || _maxval == 0 || _maxval > 65535)
         throw std::runtime_error("file is corrupted");
 
     switch (magicNumber[1])

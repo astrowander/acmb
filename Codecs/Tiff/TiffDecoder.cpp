@@ -43,12 +43,21 @@ void TiffDecoder::Attach( const std::string& fileName )
 {
     _lastFileName = fileName;
 
-    _pReader =  TinyTIFFReader_open( fileName.c_str() ) ;
-    if ( !_pReader )
+    auto* reader = TinyTIFFReader_open( fileName.c_str() );
+    if ( !reader )
         throw std::runtime_error( "file is corrupted" );
 
-    _width = TinyTIFFReader_getWidth(_pReader);
-    _height = TinyTIFFReader_getHeight( _pReader );
+    const auto width = TinyTIFFReader_getWidth( reader );
+    const auto height = TinyTIFFReader_getHeight( reader );
+    if ( TinyTIFFReader_wasError( reader ) || width == 0 || height == 0 )
+    {
+        TinyTIFFReader_close( reader );
+        throw std::runtime_error( "invalid TIFF image directory" );
+    }
+
+    _pReader = reader;
+    _width = width;
+    _height = height;
     _decodedFormat = ConstructPixelFormat( TinyTIFFReader_getBitsPerSample( _pReader, 0 ), TinyTIFFReader_getSamplesPerPixel( _pReader ) );
     if ( _pixelFormat == PixelFormat::Bayer16 )
     {

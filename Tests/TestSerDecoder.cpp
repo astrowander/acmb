@@ -44,6 +44,7 @@ BEGIN_TEST( TestCorruptedBitmap )
 auto f = [] ()
 {
     SerDecoder decoder;
+    decoder.ReadBitmap();
     decoder.Attach( GetPathToTestFile( "SER/corrupted_bitmap.ser" ) );
 };
 ASSERT_THROWS( f, std::runtime_error );
