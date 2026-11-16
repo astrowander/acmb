@@ -15,7 +15,6 @@ ACMB_GUI_NAMESPACE_BEGIN
 
 namespace
 {
-// Star detection uses a recursive pixel walk. Keep the search area bounded.
 constexpr int maxStarSizePixels = 50;
 
 bool AlignsByStars(StackMode mode)

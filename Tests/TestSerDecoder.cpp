@@ -10,14 +10,13 @@ BEGIN_SUITE( SerDecoder )
 
 BEGIN_TEST( SimpleTest )
     SerDecoder decoder;
-    decoder.Attach( GetPathToTestFile( "SER/19_45_36.ser" ) );
-    EXPECT_EQ( 800, decoder.GetWidth() );
-    EXPECT_EQ( 600, decoder.GetHeight() );
-    EXPECT_EQ( PixelFormat::Bayer16, decoder.GetPixelFormat() );
+    decoder.Attach( GetPathToTestFile( "SER/jupiter.ser" ) );
+    EXPECT_EQ( 300, decoder.GetWidth() );
+    EXPECT_EQ( 300, decoder.GetHeight() );
+    EXPECT_EQ( PixelFormat::RGB48, decoder.GetPixelFormat() );
     EXPECT_EQ( 10, decoder.GetFrameCount() );
 
     auto pBitmap = decoder.ReadBitmap();
-    pBitmap = DebayerTransform::Debayer( pBitmap, std::make_shared<CameraSettings>() );
 
     EXPECT_TRUE( BitmapsAreEqual( GetPathToPattern( "SerDecoder/SimpleTest.ppm" ), pBitmap ) );
 END_TEST
@@ -44,8 +43,8 @@ BEGIN_TEST( TestCorruptedBitmap )
 auto f = [] ()
 {
     SerDecoder decoder;
-    decoder.ReadBitmap();
     decoder.Attach( GetPathToTestFile( "SER/corrupted_bitmap.ser" ) );
+    decoder.ReadBitmap();
 };
 ASSERT_THROWS( f, std::runtime_error );
 END_TEST

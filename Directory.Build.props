@@ -1,0 +1,8 @@
+<Project>
+  <!-- Keep debugger resources relative to the checkout, even when the parent
+       process inherited an ACMB_PATH from before the project was moved. -->
+  <PropertyGroup>
+    <LocalDebuggerEnvironment>ACMB_PATH=$(MSBuildThisFileDirectory)
+$(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
+  </PropertyGroup>
+</Project>

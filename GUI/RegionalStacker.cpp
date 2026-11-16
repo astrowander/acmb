@@ -3,6 +3,7 @@
 #include "../Registrator/BaseStacker.h"
 #include "../Registrator/registrator.h"
 #include "../Registrator/StackEngineConstants.h"
+#include "../Core/log.h"
 #include "../Transforms/DebayerTransform.h"
 #include <tbb/parallel_for.h>
 #include <tbb/blocked_range.h>
@@ -43,19 +44,13 @@ class RegionAccumulator : public BaseStacker
     std::vector<uint32_t> _counts;
     std::unique_ptr<FastAligner> _simpleAligner;
     std::function<bool()> _isCanceled;
-    bool _hasReference = false;
 
     double Coverage(int x,int y) const {
         const double sky = _mask->GetChannel(x,y,0)/65535.0;
         return _ground ? 1-sky : sky;
     }
     std::vector<std::vector<Star>> DetectStars(IBitmapPtr bitmap) {
-        auto stars=DetectStackerStars({bitmap,_mask},_threshold,_minStarSize,_maxStarSize,_ground);
-        size_t count=0;
-        for(const auto& tile:stars) count+=tile.size();
-        if(count<3) throw std::runtime_error(std::string("Not enough stars to align the ")+(_ground?"ground":"sky")+
-            ". Choose Light (w/o alignment) for that region.");
-        return stars;
+        return DetectStackerStars({bitmap,_mask},_threshold,_minStarSize,_maxStarSize,_ground);
     }
     PointD MapGrid(PointD p) const {
         const auto& cell=_grid[(size_t(p.y)/cGridPixelSize)*_gridWidth+size_t(p.x)/cGridPixelSize];
@@ -115,16 +110,13 @@ public:
         const size_t size=size_t(_width)*_height*ChannelCount(_pixelFormat);
         _values.resize(size); _weights.resize(size); _variances.resize(size); _counts.resize(size);
     }
-    void AddFrame(const PipelineFrame& frame) {
+    std::function<PointD(PointD)> PrepareFrame(const PipelineFrame& frame) {
         frame.Validate();
         if(!frame.skyMask) throw std::invalid_argument("Every regional stacking frame must have a sky/ground mask");
         ValidateFrameParams(*frame.bitmap);
         _mask=frame.skyMask;
         const auto identity=[](PointD p){return p;};
-        if(!_hasReference) {
-            _reference=frame.bitmap;
-            _pCameraSettings=frame.bitmap->GetCameraSettings();
-            _hasReference=true;
+        if(!_reference) {
             // Empty regions need no alignment reference.
             bool present=false;
             for(uint32_t y=0;y<_height && !present;++y)
@@ -139,26 +131,29 @@ public:
                     _simpleAligner=std::make_unique<FastAligner>(flat);
                 }
             }
-            Accumulate(frame.bitmap,identity);
-            return;
+            return identity;
         }
         if(_stackMode==StackMode::Light && !_aligners.empty()) {
             const auto stars=DetectStars(frame.bitmap);
-            // Validate matches before the triangulator accesses its input.
-            size_t matches=0;
-            for(size_t i=0;i<_aligners.size();++i) { _aligners[i]->Align(stars[i]); matches+=_aligners[i]->GetMatches().size(); }
-            if(matches<3) throw std::runtime_error("Cannot align regional stack: fewer than three matching stars");
-            CalculateAligningGrid(stars);
-            Accumulate(frame.bitmap,[&](PointD p){return MapGrid(p);});
+            if(!CalculateAligningGrid(stars)) return {};
+            return [this](PointD p){return MapGrid(p);};
         } else if(_stackMode==StackMode::Simple && _simpleAligner) {
             std::vector<Star> flat;
             for(const auto& tile:DetectStars(frame.bitmap)) flat.insert(flat.end(),tile.begin(),tile.end());
             _simpleAligner->Align(flat,true);
-            if(_simpleAligner->GetMatches().size()<3) throw std::runtime_error("Cannot align regional stack: fewer than three matching stars");
+            if(!HasThreeMatchingStars(_simpleAligner->GetMatches())) return {};
             auto inverse=_simpleAligner->GetTransform();
             inverse.invert();
-            Accumulate(frame.bitmap,[&](PointD p){inverse.transform(&p.x,&p.y);return p;});
-        } else Accumulate(frame.bitmap,identity);
+            return [inverse](PointD p){inverse.transform(&p.x,&p.y);return p;};
+        }
+        return identity;
+    }
+    void AddPreparedFrame(const PipelineFrame& frame,const std::function<PointD(PointD)>& map) {
+        if(!_reference) {
+            _reference=frame.bitmap;
+            _pCameraSettings=frame.bitmap->GetCameraSettings();
+        }
+        Accumulate(frame.bitmap,map);
     }
     void CallAddBitmapHelper(IBitmapPtr bitmap) override { Accumulate(bitmap,[](PointD p){return p;}); }
     void CallAddBitmapWithAlignmentHelper(IBitmapPtr bitmap) override { Accumulate(bitmap,[&](PointD p){return MapGrid(p);}); }
@@ -212,7 +207,15 @@ PipelineFrame StackRegionalFrames(size_t count,const std::function<PipelineFrame
     for(size_t i=0;i<count;++i) {
         if(isCanceled && isCanceled()) throw std::runtime_error("Stacking canceled");
         auto frame=i?prepare(readFrame(i)):first;
-        skyStack.AddFrame(frame); groundStack.AddFrame(frame);
+        const auto skyMapping=skyStack.PrepareFrame(frame);
+        const auto groundMapping=groundStack.PrepareFrame(frame);
+        if(skyMapping && groundMapping) {
+            skyStack.AddPreparedFrame(frame,skyMapping);
+            groundStack.AddPreparedFrame(frame,groundMapping);
+        } else {
+            Log("Skipping frame " + std::to_string(i+1) + ": fewer than three matching stars in the " +
+                (skyMapping ? "ground" : "sky"));
+        }
         if(progress) progress(float(i+1)/float(count+1));
     }
     auto output=BlendRegionalResults(skyStack.GetResult(),groundStack.GetResult(),first.skyMask);

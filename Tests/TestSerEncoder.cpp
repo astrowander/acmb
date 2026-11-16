@@ -8,7 +8,7 @@ ACMB_TESTS_NAMESPACE_BEGIN
 template<PixelFormat pixelFormat>
 bool TestPixelFormat()
 {
-    auto pDecoder = ImageDecoder::Create( GetPathToTestFile( "/SER/19_45_36.ser" ) );
+    auto pDecoder = ImageDecoder::Create( GetPathToTestFile( "SER/jupiter.ser" ) );
     
     std::shared_ptr<std::stringstream> pStream( new std::stringstream );
     auto pEncoder = std::make_shared<SerEncoder>();

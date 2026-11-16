@@ -9,17 +9,36 @@
 
 ACMB_GUI_NAMESPACE_BEGIN
 
+int FileListUser::GetFileEndFrame(size_t fileIndex) const
+{
+    return fileIndex + 1 < _frameIndicesStartsWith.size()
+        ? _frameIndicesStartsWith[fileIndex + 1] : _totalFrameCount;
+}
+
+int FileListUser::GetOrderedFileStartFrame(size_t fileIndex, bool reverse) const
+{
+    return reverse ? _totalFrameCount - GetFileEndFrame(fileIndex)
+        : _frameIndicesStartsWith[fileIndex];
+}
+
+size_t FileListUser::GetFileIndex(int frameIdx, bool reverse) const
+{
+    // Mirror the lookup to find the file, then use its ordered start to find the local frame.
+    const int lookupFrame = reverse ? _totalFrameCount - 1 - frameIdx : frameIdx;
+    const auto next = std::upper_bound(_frameIndicesStartsWith.begin(), _frameIndicesStartsWith.end(), lookupFrame);
+    return size_t(std::distance(_frameIndicesStartsWith.begin(), next) - 1);
+}
+
 void FileListUser::PrepareFrameForReading(int frameIdx) const
 {
-    auto it = std::upper_bound(_frameIndicesStartsWith.begin(), _frameIndicesStartsWith.end(), frameIdx);
-    if ( it == _frameIndicesStartsWith.begin() )
+    if ( frameIdx < 0 || frameIdx >= _totalFrameCount )
     {
         _lastDecodedFileIdx = -1;
         _pDecoder.reset();
         return;
     }
 
-    int fileIdx = int(std::distance(_frameIndicesStartsWith.begin(), it)) - 1;
+    const int fileIdx = int(GetFileIndex(frameIdx, _reverseFileOrder));
 
     if ( _pDecoder && _lastDecodedFileIdx == fileIdx )
         return;
@@ -77,10 +96,7 @@ Expected<ImageParams, std::string> FileListUser::GetFrameParams(int idx) const
     // Rendering never acquires the decoder mutex or opens a file. Missing entries
     // after project load are populated by the first background preview read.
     auto cache = _frameParams.load(std::memory_order_acquire);
-    const auto next = std::upper_bound(_frameIndicesStartsWith.begin(), _frameIndicesStartsWith.end(), idx);
-    if (next == _frameIndicesStartsWith.begin())
-        return unexpected("No frame metadata available");
-    const auto index = size_t(std::distance(_frameIndicesStartsWith.begin(), next) - 1);
+    const auto index = GetFileIndex(idx, _reverseFileOrder);
     if (!cache || index >= cache->size() || !(*cache)[index])
         return unexpected("Frame metadata not loaded yet");
     return *(*cache)[index];
@@ -92,7 +108,7 @@ Expected<IBitmapPtr, std::string> FileListUser::ReadFrameUnlocked(int idx) const
     if ( !_pDecoder )
         return unexpected( "FileListUser::ReadFrame: No decoder" );
 
-    return _pDecoder->ReadBitmap( idx - _frameIndicesStartsWith[_lastDecodedFileIdx] );
+    return _pDecoder->ReadBitmap( idx - GetOrderedFileStartFrame(_lastDecodedFileIdx, _reverseFileOrder) );
 }
 
 Expected<ImageParams, std::string> FileListUser::LoadFrameParams(int idx) const
@@ -136,7 +152,7 @@ Expected<std::string, std::string> FileListUser::GetFrameSourceName(int idx) con
     if ( !_pDecoder )
         return unexpected( "FileListUser::GetFrameSourceName: No decoder" );
 
-    return _fileNames[_currentFrameIdx];
+    return _fileNames[_lastDecodedFileIdx];
 }
 
 int FileListUser::GetTotalFrameCount() const
@@ -147,19 +163,37 @@ int FileListUser::GetTotalFrameCount() const
 void FileListUser::DrawControls()
 {
     const float itemWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+    const bool wasReversed = _reverseFileOrder;
+    bool reverse = wasReversed;
+    if ( UI::Checkbox("Reverse file order", &reverse, "Process files from last to first", _pHost) )
+    {
+        int selectedFrame = -1;
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            if ( _currentFrameIdx >= 0 && _currentFrameIdx < _totalFrameCount )
+            {
+                const auto index = GetFileIndex(_currentFrameIdx, wasReversed);
+                const int localFrame = _currentFrameIdx - GetOrderedFileStartFrame(index, wasReversed);
+                selectedFrame = GetOrderedFileStartFrame(index, reverse) + localFrame;
+            }
+            _reverseFileOrder = reverse;
+        }
+        OnFileListChanged(selectedFrame);
+    }
 
     if ( ImGui::BeginListBox("##ImageList", { itemWidth, 110 }) )
     {
-        for ( int i = 0; i < int(_fileNames.size()); ++i )
+        for ( size_t row = 0; row < _fileNames.size(); ++row )
         {
-            const int endFrame = i + 1 < int(_frameIndicesStartsWith.size())
-                ? _frameIndicesStartsWith[i + 1] : _totalFrameCount;
-            const bool is_selected = _currentFrameIdx >= _frameIndicesStartsWith[i] && _currentFrameIdx < endFrame;
+            const size_t i = reverse ? _fileNames.size() - 1 - row : row;
+            const int firstFrame = GetOrderedFileStartFrame(i, reverse);
+            const int frameCount = GetFileEndFrame(i) - _frameIndicesStartsWith[i];
+            const bool is_selected = _currentFrameIdx >= firstFrame && _currentFrameIdx < firstFrame + frameCount;
             const std::string shortName = _fileNames[i].substr(_fileNames[i].find_last_of("\\/") + 1);
             if ( ImGui::Selectable(shortName.c_str(), is_selected) )
             {
-                _currentFrameIdx = _frameIndicesStartsWith[i];
-                OnSelectedFrameChanged(_frameIndicesStartsWith[i]);
+                OnSelectedFrameChanged(firstFrame);
+                _currentFrameIdx = firstFrame;
             }
             // Set the initial focus when opening the combo (scrolling + keyboard navigation focus)
             if ( is_selected )
@@ -186,13 +220,9 @@ void FileListUser::DrawControls()
         int nextFrame = -1;
         {
             std::lock_guard<std::mutex> lock(_mutex);
-            const auto next = std::upper_bound(_frameIndicesStartsWith.begin(),
-                _frameIndicesStartsWith.end(), _currentFrameIdx);
-            if (next == _frameIndicesStartsWith.begin()) return;
-            const auto index = size_t(std::distance(_frameIndicesStartsWith.begin(), next) - 1);
-            const int firstFrame = _frameIndicesStartsWith[index];
-            const int endFrame = next == _frameIndicesStartsWith.end() ? _totalFrameCount : *next;
-            const int removedFrames = endFrame - firstFrame;
+            const auto index = GetFileIndex(_currentFrameIdx, reverse);
+            const int firstFrame = GetOrderedFileStartFrame(index, reverse);
+            const int removedFrames = GetFileEndFrame(index) - _frameIndicesStartsWith[index];
             _fileNames.erase(_fileNames.begin() + index);
             if (auto previous = _frameParams.load(std::memory_order_acquire))
             {
@@ -209,19 +239,14 @@ void FileListUser::DrawControls()
             _currentFrameIdx = -1;
             nextFrame = _totalFrameCount > 0 ? std::min(firstFrame, _totalFrameCount - 1) : -1;
         }
-        OnFileListChanged();
-        _currentFrameIdx = nextFrame;
-        OnSelectedFrameChanged(nextFrame);
+        OnFileListChanged(nextFrame);
     }, "Remove the selected file from the list", _pHost);
     ImGui::EndDisabled();
 
     UI::Button("Clear List", { itemWidth, 0 }, [&]
     {
-        _fileNames.clear();
-        {            
-            CleanUp();
-            OnFileListChanged();
-        }
+        CleanUp();
+        OnFileListChanged(-1);
     }, "Delete all images from the importing list", _pHost);
 
 }
@@ -244,7 +269,7 @@ void FileListUser::DrawDialogs()
                 AddFile(path);
             }
         }
-        OnFileListChanged();
+        OnFileListChanged(GetTotalFrameCount() - 1);
         // close
         fileDialog.Close();
     }
@@ -261,6 +286,7 @@ void FileListUser::Serialize(std::ostream& out) const
 
 bool FileListUser::Deserialize(std::istream& in, int& remainingBytes)
 {
+    _reverseFileOrder = false;
     _frameParams.store(nullptr, std::memory_order_release);
     _pDecoder.reset();
     _lastDecodedFileIdx = -1;
@@ -279,6 +305,17 @@ int FileListUser::GetSerializedStringSize() const
         + gui::GetSerializedStringSize( _totalFrameCount )
         + gui::GetSerializedStringSize( _currentFrameIdx )
         + gui::GetSerializedStringSize( _workingDirectory );
+}
+
+void FileListUser::SerializeFileOrder(std::ostream& out) const
+{
+    gui::Serialize(uint8_t(_reverseFileOrder.load()), out);
+}
+
+void FileListUser::DeserializeFileOrder(std::istream& in, int& remainingBytes)
+{
+    if ( remainingBytes > 0 )
+        _reverseFileOrder = gui::Deserialize<uint8_t>(in, remainingBytes) != 0;
 }
 
 IBitmapPtr FileListUser::GetBitmapOfStackedFrames()
@@ -307,11 +344,11 @@ IBitmapPtr FileListUser::GetBitmapOfStackedFrames()
     return _pStackedFrames;
 }
 
-void FileListUser::OnFileListChanged()
+void FileListUser::OnFileListChanged(int selectedFrame)
 {
     _pStackedFrames = nullptr;
-    _currentFrameIdx = GetTotalFrameCount() - 1;
-    OnSelectedFrameChanged(_currentFrameIdx);
+    OnSelectedFrameChanged(selectedFrame);
+    _currentFrameIdx = selectedFrame;
 }
 
 void FileListUser::CleanUp()
@@ -320,6 +357,7 @@ void FileListUser::CleanUp()
 
     _pStackedFrames = nullptr;
     _totalFrameCount = 0;
+    _fileNames.clear();
     _frameIndicesStartsWith.clear();
     _currentFrameIdx = -1;
     _pDecoder = nullptr;

@@ -1,0 +1,131 @@
+{
+  "cold_runs": [
+    {
+      "wall_ms": 1443.0069,
+      "cpu_ms": 23937.5,
+      "hits": 0,
+      "builds": 1,
+      "bytes": 174064704,
+      "limit": 268435456,
+      "entries": 1,
+      "kernels": 14807,
+      "peak_bytes": 402616320
+    },
+    {
+      "wall_ms": 1399.254,
+      "cpu_ms": 26000.0,
+      "hits": 0,
+      "builds": 1,
+      "bytes": 174064704,
+      "limit": 268435456,
+      "entries": 1,
+      "kernels": 14807,
+      "peak_bytes": 402616320
+    },
+    {
+      "wall_ms": 1394.2162,
+      "cpu_ms": 23875.0,
+      "hits": 0,
+      "builds": 1,
+      "bytes": 174064704,
+      "limit": 268435456,
+      "entries": 1,
+      "kernels": 14807,
+      "peak_bytes": 402616320
+    }
+  ],
+  "reuse_hits": [
+    {
+      "wall_ms": 1182.4002,
+      "cpu_ms": 22781.25,
+      "hits": 1,
+      "builds": 1,
+      "bytes": 174064704,
+      "limit": 268435456,
+      "entries": 1,
+      "kernels": 14807,
+      "peak_bytes": 402165760
+    },
+    {
+      "wall_ms": 1206.8529,
+      "cpu_ms": 21921.875,
+      "hits": 2,
+      "builds": 1,
+      "bytes": 174064704,
+      "limit": 268435456,
+      "entries": 1,
+      "kernels": 14807,
+      "peak_bytes": 402165760
+    }
+  ],
+  "one_thread": [
+    {
+      "wall_ms": 13014.3761,
+      "cpu_ms": 12906.25,
+      "hits": 0,
+      "builds": 1,
+      "bytes": 174064704,
+      "limit": 268435456,
+      "entries": 1,
+      "kernels": 14807,
+      "peak_bytes": 378327040
+    }
+  ],
+  "pre_parallel_cold_runs": [
+    {
+      "wall_ms": 23670.5411,
+      "cpu_ms": 25109.375,
+      "hits": 0,
+      "builds": 1,
+      "bytes": 174064696,
+      "limit": 268435456,
+      "entries": 1,
+      "kernels": 14807,
+      "peak_bytes": 402321408
+    },
+    {
+      "wall_ms": 24079.4843,
+      "cpu_ms": 25546.875,
+      "hits": 0,
+      "builds": 1,
+      "bytes": 174064696,
+      "limit": 268435456,
+      "entries": 1,
+      "kernels": 14807,
+      "peak_bytes": 402321408
+    },
+    {
+      "wall_ms": 23692.4527,
+      "cpu_ms": 25156.25,
+      "hits": 0,
+      "builds": 1,
+      "bytes": 174064696,
+      "limit": 268435456,
+      "entries": 1,
+      "kernels": 14807,
+      "peak_bytes": 402833408
+    }
+  ],
+  "quality": {
+    "parallel-m22-full.raw": {
+      "pixelwise_equal": true,
+      "different_channel_values": 0,
+      "max_abs_difference": 0
+    },
+    "parallel-m22-reuse.raw": {
+      "pixelwise_equal": true,
+      "different_channel_values": 0,
+      "max_abs_difference": 0
+    },
+    "parallel-m22-one-thread.raw": {
+      "pixelwise_equal": true,
+      "different_channel_values": 0,
+      "max_abs_difference": 0
+    }
+  },
+  "source_sha256": {
+    "Transforms\\DeconvTransform.cpp": "10b1894648e655e79f8f14b369cea0f28a7349cb9358c4d7e4208af0afcb46b1",
+    "Transforms\\DeconvOperators.h": "c8b7efc7fb2e2a64d4daaee5afafabda5b2f9c3795cdc95e8f7134895a1b5cab",
+    "Transforms\\DeconvPSF.h": "6f281ef68754b03daec1de530b974321e239b85b81c891cbcd89dcfbd20fe091"
+  }
+}

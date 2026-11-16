@@ -138,7 +138,9 @@
     <ClCompile Include="TestDeflickerTransform.cpp" />
     <ClCompile Include="TestFitsDecoder.cpp" />
     <ClCompile Include="TestFitsEncoder.cpp" />
-    <ClCompile Include="TestH265Encoder.cpp" />
+    <ClCompile Include="TestH265Encoder.cpp">
+      <AdditionalIncludeDirectories>$(ProjectDir)..\Libs\ffmpeg\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <ClCompile Include="TestJpegDecoder.cpp" />
     <ClCompile Include="TestLevels.cpp" />
     <ClCompile Include="TestMedianBlurTransform.cpp" />

@@ -22,6 +22,7 @@ struct LayoutPreferences
     float inspectorWidth = 340;
     float pipelineHeight = 160;
     bool pipelineCollapsed = false;
+    bool autoCommitBeforeProcessing = false;
 
     bool operator==(const LayoutPreferences&) const = default;
 
@@ -45,6 +46,13 @@ struct LayoutPreferences
             !(in >> key >> collapsed) || key != "pipeline_collapsed" || (collapsed != 0 && collapsed != 1))
             return false;
         loaded.pipelineCollapsed = collapsed != 0;
+        if (in >> key && key == "auto_commit_before_processing")
+        {
+            int enabled = 0;
+            if (!(in >> enabled) || (enabled != 0 && enabled != 1))
+                return false;
+            loaded.autoCommitBeforeProcessing = enabled != 0;
+        }
         loaded.Clamp();
         *this = loaded;
         return true;
@@ -65,7 +73,8 @@ struct LayoutPreferences
                 << "version 1\ntoolbox_width " << saved.toolboxWidth
                 << "\ninspector_width " << saved.inspectorWidth
                 << "\npipeline_height " << saved.pipelineHeight
-                << "\npipeline_collapsed " << int(saved.pipelineCollapsed) << '\n';
+                << "\npipeline_collapsed " << int(saved.pipelineCollapsed)
+                << "\nauto_commit_before_processing " << int(saved.autoCommitBeforeProcessing) << '\n';
             out.flush();
             if (!out) return false;
             out.close();

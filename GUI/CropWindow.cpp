@@ -37,7 +37,8 @@ void CropWindow::DrawPipelineElementControls()
 void CropWindow::OnPreviewedFrameNumberChanged(int val)
 {
     PipelineElementWindow::OnPreviewedFrameNumberChanged(val);
-    _dstRect = GetInterpolatedSettings(GetPreviewedFrameNumber());
+    if (GetTaskCount() > 1)
+        _dstRect = GetInterpolatedSettings(GetPreviewedFrameNumber());
 
     OnInputChanged();
 }
@@ -51,7 +52,9 @@ PipelineFrame CropWindow::ProcessFrameFromPrimaryInput(PipelineFrame source, siz
 {
     if (source.bitmap->GetPixelFormat() == PixelFormat::Bayer16)
         source.bitmap = DebayerTransform::Debayer(source.bitmap, source.bitmap->GetCameraSettings());
-    const auto rect = GetInterpolatedSettings(int(frameIndex));
+    const Size inputSize{int(source.bitmap->GetWidth()), int(source.bitmap->GetHeight())};
+    const auto rect = ClampCropRect(
+        GetTaskCount() == 1 ? _dstRect : GetInterpolatedSettings(int(frameIndex)), inputSize);
     return TransformFrameGeometry(source, [&](IBitmapPtr bitmap) { return CropTransform::Crop(bitmap, rect); });
 }
 

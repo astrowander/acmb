@@ -349,7 +349,7 @@ std::string PipelineElementWindow::GeneratePreviewBitmapAsync(bool forNextElemen
             auto pPreviewOrErr = self->GetCachedPreviewFrame(forNextElement, fullSize, isCanceled);
             if ( !pPreviewOrErr.has_value())
             {
-                return pPreviewOrErr.error();
+                throw std::runtime_error(pPreviewOrErr.error());
             }
             if ( !reportProgress(0.5f) )
                 return std::string( "Preview generation cancelled") ;
@@ -357,8 +357,7 @@ std::string PipelineElementWindow::GeneratePreviewBitmapAsync(bool forNextElemen
             auto targetSizeOrErr = fullSize ? self->GetBitmapSize() : previewSize;
             if ( !targetSizeOrErr )
             {
-                // Handle error
-                return targetSizeOrErr.error();
+                throw std::runtime_error(targetSizeOrErr.error());
             }
 
             if ( !reportProgress(0.52f) )
@@ -367,7 +366,7 @@ std::string PipelineElementWindow::GeneratePreviewBitmapAsync(bool forNextElemen
             const auto targetSize = targetSizeOrErr.value();
             auto pPreview = forNextElement ? pPreviewOrErr->bitmap : self->GetPreviewDisplayBitmap(*pPreviewOrErr);
             if ( !pPreview)
-                return std::string("Preview bitmap is null");
+                throw std::runtime_error("Preview bitmap is null");
 
             if ( !reportProgress(0.55f) )
                 return std::string("Preview generation cancelled");
@@ -414,6 +413,11 @@ Expected<std::shared_ptr<Texture>, std::string> PipelineElementWindow::GetPrevie
         for ( auto it = _previewWorkers.begin(); it != _previewWorkers.end(); )
         {
             const auto status = it->GetStatus();
+            if (status == AsyncWorker::Status::Failed && !it->IsCancellationRequested())
+            {
+                auto error = it->GetErrorMessage();
+                return unexpected(error.empty() ? std::string("Preview generation failed") : std::move(error));
+            }
             if ( status != AsyncWorker::Status::Idle && status != AsyncWorker::Status::Running )
             {
                 it = _previewWorkers.erase(it);

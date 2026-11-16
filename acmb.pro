@@ -1,12 +1,17 @@
 TEMPLATE = subdirs
 
 SUBDIRS += \
-    ./acmb-lib.pro \
-    App/acmb-app.pro \
-    Cuda/acmb-cuda.pro \
+    core \
+    cli \
+    cuda \
     GUI/acmb-gui.pro \
-    Tests/acmb-tests.pro \
+    tests \
     GuiTests/acmb-gui-tests.pro
 
-Tests/acmb-tests.pro.depedns = acmb-lib.pro
-App/acmb-app.pro.depedns = acmb-lib.pro
+core.file = acmb-lib.pro
+cli.file = App/acmb-app.pro
+cuda.file = Cuda/acmb-cuda.pro
+tests.file = Tests/acmb-tests.pro
+cli.depends = core
+cuda.depends = core
+tests.depends = core cuda

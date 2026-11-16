@@ -77,23 +77,23 @@ ASSERT_THROWS( f, std::invalid_argument );
 END_TEST
 
 BEGIN_TEST( TestAutoSettings )
-auto pBitmap = IBitmap::Create( GetPathToTestFile( "PPM/jupiter.ppm" ) );
+auto pBitmap = IBitmap::Create( GetPathToTestFile( "TIFF/jupiter.tif" ) );
 auto settings = LevelsTransform::GetAutoSettings( pBitmap, true );
-EXPECT_NEAR( settings.levels[0].min, 0.01318f, 0.0001f );
-EXPECT_NEAR( settings.levels[0].gamma, 1.4193f, 0.0001f );
-EXPECT_NEAR( settings.levels[0].max, 1.0f, 0.0001f );
+EXPECT_NEAR( settings.levels[0].min, 0.0f, 0.0001f );
+EXPECT_NEAR( settings.levels[0].gamma, 2.53233f, 0.0001f );
+EXPECT_NEAR( settings.levels[0].max, 0.80243f, 0.0001f );
 
-EXPECT_NEAR( settings.levels[1].min, 0.0404f, 0.0001f );
-EXPECT_NEAR( settings.levels[1].gamma, 1.0114f, 0.0001f );
-EXPECT_NEAR( settings.levels[1].max, 0.9287f, 0.0001f );
+EXPECT_NEAR( settings.levels[1].min, 0.0f, 0.0001f );
+EXPECT_NEAR( settings.levels[1].gamma, 0.99805f, 0.0001f );
+EXPECT_NEAR( settings.levels[1].max, 0.98950f, 0.0001f );
 
 EXPECT_NEAR( settings.levels[2].min, 0.0f, 0.0001f );
 EXPECT_NEAR( settings.levels[2].gamma, 1.0f, 0.0001f );
-EXPECT_NEAR( settings.levels[2].max, 0.8966f, 0.0001f );
+EXPECT_NEAR( settings.levels[2].max, 1.0f, 0.0001f );
 
-EXPECT_NEAR( settings.levels[3].min, 0.0547f, 0.0001f );
-EXPECT_NEAR( settings.levels[3].gamma, 0.8902f, 0.0001f );
-EXPECT_NEAR( settings.levels[3].max, 1.0f, 0.0001f );
+EXPECT_NEAR( settings.levels[3].min, 0.0f, 0.0001f );
+EXPECT_NEAR( settings.levels[3].gamma, 0.99861f, 0.0001f );
+EXPECT_NEAR( settings.levels[3].max, 0.97973f, 0.0001f );
 END_TEST
 
 BEGIN_TEST( TestAutoSettingsGray )

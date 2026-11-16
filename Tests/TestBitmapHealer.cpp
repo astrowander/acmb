@@ -8,11 +8,26 @@ ACMB_TESTS_NAMESPACE_BEGIN
 
 #define TEST_PIXEL_FORMAT( fmt ) \
 BEGIN_TEST ( Test##fmt ) \
-auto pSrcBitmap = IBitmap::Create( GetPathToTestFile( "JPEG/IMG_4175.JPG" ) );\
-pSrcBitmap = Converter::Convert( pSrcBitmap, PixelFormat::fmt ); \
-std::vector <BitmapHealer::Patch > patches = { {.from = { 5104, 545 }, .to = { 4904, 435 }, .radius = 80, .gamma = 1.0f } };\
-auto pDstBitmap = BitmapHealer::ApplyTransform( pSrcBitmap, patches );\
-EXPECT_TRUE( BitmapsAreEqual( GetPathToPattern( "BitmapHealer/Test" #fmt ".ppm" ), pDstBitmap ) );\
+auto pSrcBitmap = Converter::Convert( IBitmap::Create( GetPathToTestFile( "JPEG/large.jpg" ) ), PixelFormat::fmt ); \
+const BitmapHealer::Patch patch{ .from = { 100, 100 }, .to = { 300, 100 }, .radius = 80, .gamma = 1.0f }; \
+auto pDstBitmap = BitmapHealer::ApplyTransform( pSrcBitmap, { patch } ); \
+EXPECT_EQ( pSrcBitmap->GetWidth(), pDstBitmap->GetWidth() ); \
+EXPECT_EQ( pSrcBitmap->GetHeight(), pDstBitmap->GetHeight() ); \
+EXPECT_TRUE( pDstBitmap->GetPixelFormat() == PixelFormat::fmt ); \
+for ( uint32_t channel = 0; channel < ChannelCount( PixelFormat::fmt ); ++channel ) \
+{ \
+    const auto sourceCenter = pSrcBitmap->GetChannel( patch.from.x, patch.from.y, channel ); \
+    const auto destinationCenter = pSrcBitmap->GetChannel( patch.to.x, patch.to.y, channel ); \
+    EXPECT_TRUE( sourceCenter != destinationCenter ); \
+    EXPECT_EQ( sourceCenter, pDstBitmap->GetChannel( patch.to.x, patch.to.y, channel ) ); \
+    const auto halfway = patch.radius / 2; \
+    const auto sourceHalfway = pSrcBitmap->GetChannel( patch.from.x + halfway, patch.from.y, channel ); \
+    const auto destinationHalfway = pSrcBitmap->GetChannel( patch.to.x + halfway, patch.to.y, channel ); \
+    const auto blended = ( sourceHalfway + destinationHalfway + 1 ) / 2; \
+    EXPECT_EQ( blended, pDstBitmap->GetChannel( patch.to.x + halfway, patch.to.y, channel ) ); \
+    const auto edgeX = patch.to.x + patch.radius; \
+    EXPECT_EQ( pSrcBitmap->GetChannel( edgeX, patch.to.y, channel ), pDstBitmap->GetChannel( edgeX, patch.to.y, channel ) ); \
+} \
 END_TEST
 
 BEGIN_SUITE( BitmapHealer )

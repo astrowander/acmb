@@ -1,0 +1,20 @@
+<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectName)'=='acmb-tests'">
+    <TargetName Condition="'$(ProfileBaseline)'!='true'">deconv-profile</TargetName>
+    <TargetName Condition="'$(ProfileBaseline)'=='true'">deconv-profile-baseline</TargetName>
+    <TargetName Condition="'$(ProfileReference)'=='true'">deconv-profile-reference</TargetName>
+    <TargetName Condition="'$(ProfileCurrent)'=='true'">deconv-profile-phases</TargetName>
+    <TargetPath>$(OutDir)$(TargetName)$(TargetExt)</TargetPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)'=='acmb-tests'">
+    <ClCompile Remove="@(ClCompile)" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DeconvProfile.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)CurrentDeconvProfileImpl.cpp" Condition="'$(ProfileCurrent)'=='true'" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)ReferenceDeconvProfileImpl.cpp" Condition="'$(ProfileBaseline)'!='true' Or '$(ProfileReference)'=='true'" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)ReferenceNoReuse.cpp" Condition="'$(ProfileBaseline)'!='true' Or '$(ProfileReference)'=='true'" />
+  </ItemGroup>
+  <ItemDefinitionGroup Condition="'$(MSBuildProjectName)'=='acmb-tests'">
+    <ClCompile><Optimization>Full</Optimization><WholeProgramOptimization>true</WholeProgramOptimization><IntrinsicFunctions>true</IntrinsicFunctions><FavorSizeOrSpeed>Speed</FavorSizeOrSpeed><FunctionLevelLinking>true</FunctionLevelLinking><ConformanceMode>true</ConformanceMode><SDLCheck>true</SDLCheck><PreprocessorDefinitions>NDEBUG;_CONSOLE;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions><AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)..\..\Libs\oneTBB\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
+    <Link><AdditionalDependencies>$(MSBuildThisFileDirectory)..\..\x64\Release\acmb-lib.lib;tbb12.lib;psapi.lib;</AdditionalDependencies></Link>
+  </ItemDefinitionGroup>
+</Project>

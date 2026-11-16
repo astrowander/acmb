@@ -3,6 +3,8 @@ CONFIG += console c++2a
 CONFIG -= app_bundle
 CONFIG -= qt
 
+LIBS += -L$$OUT_PWD/../Cuda/ -lacmb-cuda
+LIBS += -L$$OUT_PWD/../ -lacmb-lib
 LIBS += -L/usr/local/lib/ -lraw
 LIBS += -llensfun
 LIBS += -lTinyTIFFShared_Release
@@ -10,6 +12,7 @@ LIBS += -ltbb
 LIBS += -L/usr/local/lib/ -lCCfits
 LIBS += -L/usr/local/lib/ -lcfitsio
 LIBS += -lx265
+LIBS += -lavformat -lavcodec -lavutil
 LIBS += -lcudart
 
 HEADERS += \
@@ -18,26 +21,33 @@ HEADERS += \
     testtools.h
 
 SOURCES += \
+    TestAffineTransform.cpp \
     TestBinningTransform.cpp \
     TestBitmap.cpp \
     TestBitmapDivisor.cpp \
+    TestBitmapHealer.cpp \
     TestBitmapSubtractor.cpp \
+    TestCenterObjectTransform.cpp \
     TestChannelEqualizer.cpp \
+    TestColors.cpp \
     TestConverter.cpp \
     TestDeconvTransform.cpp \
     TestCropTransform.cpp \
     TestCudaStacker.cpp \
     TestDeaberrateTransform.cpp \
     TestDebayerTransform.cpp \
+    TestDeflickerTransform.cpp \
     TestFastAligner.cpp \
     TestFitsDecoder.cpp \
     TestFitsEncoder.cpp \
     TestH265Encoder.cpp \
-    TestHaloRemoval.cpp \
     TestHistogramBuilder.cpp \
     TestImageDecoder.cpp \
     TestImageEncoder.cpp \
+    TestJpegDecoder.cpp \
     TestJpegEncoder.cpp \
+    TestLevels.cpp \
+    TestMedianBlurTransform.cpp \
     TestNewton2D.cpp \
     TestPipeline.cpp \
     TestPipelineFrame.cpp \
@@ -52,16 +62,17 @@ SOURCES += \
     TestRgbToHsl.cpp \
     TestRunner.cpp \
     TestSaturationTransform.cpp \
+    TestSerDecoder.cpp \
+    TestSerEncoder.cpp \
     TestStacker.cpp \
     TestStarTrekTransform.cpp \
     TestTiffDecoder.cpp \
     TestTiffEncoder.cpp \
+    TestWarpTransform.cpp \
+    TestY4MDecoder.cpp \
     TestY4MEncoder.cpp \
     main.cpp \
     testtools.cpp
-
-LIBS += -L$$OUT_PWD/../ -lacmb-lib
-LIBS += -L$$OUT_PWD/../Cuda/ -lacmb-cuda
 
 INCLUDEPATH += $$PWD/../
 DEPENDPATH += $$PWD/../

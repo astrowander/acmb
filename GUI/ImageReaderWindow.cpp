@@ -80,12 +80,17 @@ void ImageReaderWindow::OnSelectedFrameChanged(int idx)
 }
 
 void ImageReaderWindow::OnFileListChanged()
+{
+    OnFileListChanged(GetTotalFrameCount() - 1);
+}
+
+void ImageReaderWindow::OnFileListChanged(int selectedFrame)
 {    
     _taskCount = GetTotalFrameCount();
     ImGui::CloseCurrentPopup();
     ResetProgress(PropagationDir::Forward);
 
-    FileListUser::OnFileListChanged();
+    FileListUser::OnFileListChanged(selectedFrame);
 
     PipelineElementWindow* pElement = this;
     while ( pElement && pElement->GetOutput() )
@@ -110,6 +115,7 @@ void ImageReaderWindow::Serialize( std::ostream& out ) const
 {
     PipelineElementWindow::Serialize( out );
     FileListUser::Serialize( out );
+    SerializeFileOrder(out);
 }
 
 bool ImageReaderWindow::Deserialize( std::istream& in )
@@ -117,6 +123,7 @@ bool ImageReaderWindow::Deserialize( std::istream& in )
     if ( !PipelineElementWindow::Deserialize( in ) ) return false;
 
     if ( !FileListUser::Deserialize( in, _remainingBytes ) ) return false;
+    DeserializeFileOrder(in, _remainingBytes);
 
     /*for ( size_t i = 0; i < _fileNames.size(); ++i )
     {
@@ -140,7 +147,7 @@ bool ImageReaderWindow::Deserialize( std::istream& in )
 int ImageReaderWindow::GetSerializedStringSize() const
 {
     return PipelineElementWindow::GetSerializedStringSize()
-        + FileListUser::GetSerializedStringSize();
+        + FileListUser::GetSerializedStringSize() + sizeof(uint8_t);
 }
 
 std::string ImageReaderWindow::GetTaskName( size_t taskNumber ) const

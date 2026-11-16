@@ -91,6 +91,20 @@ MainWindow::MainWindow( const ImVec2& pos, const ImVec2& size, const FontRegistr
             return;
 
         _errors.clear();
+        if (_layoutPreferences.autoCommitBeforeProcessing)
+        {
+            bool assigned = false;
+            for (auto element = _pPipelineHead; element; element = element->GetOutput())
+            {
+                if (auto* interpolation = dynamic_cast<ISettingsInterpolationUser*>(element.get()))
+                    assigned |= interpolation->AssignSettingsToPreviousKeyframe(true);
+            }
+            if (assigned)
+            {
+                _pPipelineHead->ResetPreview(PipelineElementWindow::PropagationDir::Forward);
+                _pPipelineHead->ResetProgress(PipelineElementWindow::PropagationDir::Forward);
+            }
+        }
         if ( !AutoSaveProject() )
             return;
         _showResultsPopup = false;
@@ -202,6 +216,9 @@ void MainWindow::PublishProcessedFrame(const IBitmapPtr& bitmap)
 
 void MainWindow::FinishProcessing()
 {
+    _processedFrame.store(nullptr);
+    _displayedProcessedFrame.reset();
+    _processedFrameTexture.reset();
     _processingState.Finish();
     _showResultsPopup = true;
     UnlockInterface();
@@ -429,10 +446,14 @@ void MainWindow::DrawToolbar()
         items.at("Run").at(1).get(), items.at("Run").at(2).get(), items.at("Help").at(1).get()};
     ImGui::SetCursorPos({layout.toolbar.x, layout.toolbar.y});
     ImGui::PushFont(_fontRegistry.byDefault);
+    const bool autoCommitWasEnabled = _layoutPreferences.autoCommitBeforeProcessing;
     DrawTopToolbar({layout.toolbar.width, layout.toolbar.height}, actions,
         [this] { return IsInterfaceLocked() || _showHelpPopup || _showResultsPopup || FileDialog::Instance().IsOpened(); },
         size_t(_selection.activeIndex), _selection.elementSelected, cuda::isCudaAvailable(), _enableCuda,
+        _layoutPreferences.autoCommitBeforeProcessing,
         {}, [this] { DrawLayoutMenu(); });
+    if (autoCommitWasEnabled != _layoutPreferences.autoCommitBeforeProcessing)
+        SaveLayoutPreferences();
     ImGui::PopFont();
     ImGui::SetCursorPos({layout.toolbar.x, layout.toolbar.GetBottom()});
     ImGui::Separator();
@@ -447,7 +468,9 @@ void MainWindow::SaveLayoutPreferences()
 
 void MainWindow::ResetLayout()
 {
+    const bool autoCommitEnabled = _layoutPreferences.autoCommitBeforeProcessing;
     _layoutPreferences = {};
+    _layoutPreferences.autoCommitBeforeProcessing = autoCommitEnabled;
     _lastPipelineSelection = -1;
     _lastPipelineWidth = 0;
     SaveLayoutPreferences();
@@ -1011,11 +1034,14 @@ void MainWindow::DrawDialog()
         _displayedProcessedFrame = std::move(frame);
     }
 
-    if ( pElement && imageRegionAvail.width > 0 && imageRegionAvail.height > 0 )
+    if (imageRegionAvail.width > 0 && imageRegionAvail.height > 0)
     {
-        if ( auto textureOpt = _processedFrameTexture
-            ? Expected<std::shared_ptr<Texture>, std::string>(_processedFrameTexture)
-            : pElement->GetPreviewTexture(); textureOpt.has_value() && textureOpt.value() && textureOpt.value()->GetTexture() != nullptr)
+        const bool hasPreviewInput = pElement && (_processedFrameTexture || pElement->GetPreviewedFrameNumber() >= 0);
+        Expected<std::shared_ptr<Texture>, std::string> textureOpt = _processedFrameTexture;
+        if (hasPreviewInput && !_processedFrameTexture)
+            textureOpt = pElement->GetPreviewTexture();
+
+        if (hasPreviewInput && textureOpt && *textureOpt && (*textureOpt)->GetTexture())
         {
             auto pTexture = textureOpt.value();
 
@@ -1044,6 +1070,21 @@ void MainWindow::DrawDialog()
                 if (!_processedFrameTexture)
                     pElement->DrawOnPreviewImage(drawList, screenTopLeft, {fitted.width, fitted.height});
             }
+        }
+        else if (!hasPreviewInput || !textureOpt)
+        {
+            const char* message = hasPreviewInput ? textureOpt.error().c_str() : "Preview will be displayed here";
+            const ImU32 color = hasPreviewInput ? IM_COL32(255, 90, 90, 255) : ImGui::GetColorU32(ImGuiCol_TextDisabled);
+            const ImVec2 topLeft{origin.x + imageRegionAvail.x, origin.y + imageRegionAvail.y};
+            const ImVec2 bottomRight{topLeft.x + imageRegionAvail.width, topLeft.y + imageRegionAvail.height};
+            const float wrapWidth = std::max(1.0f, imageRegionAvail.width - 2 * ImGui::GetStyle().WindowPadding.x);
+            const ImVec2 textSize = ImGui::CalcTextSize(message, nullptr, false, wrapWidth);
+            const ImVec2 textPos{
+                topLeft.x + std::max(0.0f, (imageRegionAvail.width - textSize.x) * 0.5f),
+                topLeft.y + std::max(0.0f, (imageRegionAvail.height - textSize.y) * 0.5f)};
+            drawList->PushClipRect(topLeft, bottomRight, true);
+            drawList->AddText(ImGui::GetFont(), ImGui::GetFontSize(), textPos, color, message, nullptr, wrapWidth);
+            drawList->PopClipRect();
         }
     }    
 

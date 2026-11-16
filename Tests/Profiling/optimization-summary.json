@@ -1,0 +1,106 @@
+{
+  "cold": [
+    {
+      "wall_ms": 23670.5411,
+      "cpu_ms": 25109.375,
+      "hits": 0,
+      "builds": 1,
+      "reuse_bytes": 174064696,
+      "limit_bytes": 268435456,
+      "entries": 1,
+      "kernels": 14807,
+      "peak_bytes": 402321408
+    },
+    {
+      "wall_ms": 24079.4843,
+      "cpu_ms": 25546.875,
+      "hits": 0,
+      "builds": 1,
+      "reuse_bytes": 174064696,
+      "limit_bytes": 268435456,
+      "entries": 1,
+      "kernels": 14807,
+      "peak_bytes": 402321408
+    },
+    {
+      "wall_ms": 23692.4527,
+      "cpu_ms": 25156.25,
+      "hits": 0,
+      "builds": 1,
+      "reuse_bytes": 174064696,
+      "limit_bytes": 268435456,
+      "entries": 1,
+      "kernels": 14807,
+      "peak_bytes": 402833408
+    }
+  ],
+  "warm": [
+    {
+      "wall_ms": 23469.9656,
+      "cpu_ms": 23265.625,
+      "hits": 1,
+      "builds": 1,
+      "reuse_bytes": 174064696,
+      "limit_bytes": 268435456,
+      "entries": 1,
+      "kernels": 14807,
+      "peak_bytes": 402235392
+    },
+    {
+      "wall_ms": 23405.22,
+      "cpu_ms": 23312.5,
+      "hits": 2,
+      "builds": 1,
+      "reuse_bytes": 174064696,
+      "limit_bytes": 268435456,
+      "entries": 1,
+      "kernels": 14807,
+      "peak_bytes": 402235392
+    }
+  ],
+  "reference": [
+    {
+      "wall_ms": 64046.8037,
+      "cpu_ms": 63328.125,
+      "hits": 0,
+      "builds": 0,
+      "reuse_bytes": 0,
+      "limit_bytes": 0,
+      "entries": 0,
+      "kernels": 0,
+      "peak_bytes": 6710480896
+    }
+  ],
+  "quality": {
+    "rmse_native_16bit": 116.16093047291474,
+    "mae_native_16bit": 78.606653,
+    "max_abs_native_16bit": 3725.0,
+    "abs_percentiles": {
+      "50": 50.0,
+      "95": 250.0,
+      "99": 379.0,
+      "99.9": 585.0
+    },
+    "psnr_full_scale_db": 55.02826443214572,
+    "channel_rmse": [
+      129.29158410739657,
+      113.93205450618363,
+      103.84246982810069
+    ],
+    "channel_mean_shift": [
+      0.281873,
+      0.23428,
+      0.201918
+    ],
+    "warm_equals_cold_pixelwise": true,
+    "reference_min": 8573,
+    "reference_max": 65535
+  },
+  "default_covariance_step": 0.5,
+  "default_memory_limit_MiB": 256,
+  "source_sha256": {
+    "Transforms\\DeconvTransform.cpp": "7c0ed2f2d0e047bc562dabfcc4f5ca17ae7bc4ba882bda893a3b5faa7215842d",
+    "Transforms\\DeconvPSF.h": "6f281ef68754b03daec1de530b974321e239b85b81c891cbcd89dcfbd20fe091",
+    "Transforms\\DeconvTransform.h": "717b30754653f8e9a17a4b7d0658ef03863e4085557ff41e554e0bb9f8f463e4"
+  }
+}

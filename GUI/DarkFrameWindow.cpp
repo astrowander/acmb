@@ -45,6 +45,7 @@ void DarkFrameWindow::Serialize( std::ostream& out ) const
     PipelineElementWindow::Serialize( out );
     FileListUser::Serialize( out );
     gui::Serialize( _multiplier, out );
+    SerializeFileOrder(out);
 }
 
 std::string DarkFrameWindow::GetWindowName() const
@@ -59,7 +60,7 @@ std::string DarkFrameWindow::GetFileFilters() const
 
 int DarkFrameWindow::GetSerializedStringSize() const
 {
-    return PipelineElementWindow::GetSerializedStringSize() + FileListUser::GetSerializedStringSize() + gui::GetSerializedStringSize( _multiplier );
+    return PipelineElementWindow::GetSerializedStringSize() + FileListUser::GetSerializedStringSize() + gui::GetSerializedStringSize( _multiplier ) + sizeof(uint8_t);
 }
 
 bool DarkFrameWindow::Deserialize( std::istream& in )
@@ -67,6 +68,7 @@ bool DarkFrameWindow::Deserialize( std::istream& in )
     if ( !PipelineElementWindow::Deserialize( in ) ) return false;
     if ( !FileListUser::Deserialize(in, _remainingBytes) ) return false;
     _multiplier = gui::Deserialize<float>( in, _remainingBytes );
+    DeserializeFileOrder(in, _remainingBytes);
     return true;
 }
 

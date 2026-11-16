@@ -19,7 +19,10 @@ SOURCES += \
     Codecs/H265/H265Encoder.cpp \
     Codecs/JPEG/JpegDecoder.cpp \
     Codecs/JPEG/TJpg_Decoder/tjpgd.cpp \
+    Codecs/SER/SerDecoder.cpp \
+    Codecs/SER/SerEncoder.cpp \
     Codecs/VideoEncoder.cpp \
+    Codecs/Y4M/Y4MDecoder.cpp \
     Codecs/Y4M/Y4MEncoder.cpp \
     Codecs/imageencoder.cpp \
     Codecs/imagedecoder.cpp \
@@ -30,25 +33,37 @@ SOURCES += \
     Codecs/Raw/RawDecoder.cpp \
     Codecs/Tiff/TiffDecoder.cpp \
     Codecs/Tiff/TiffEncoder.cpp \
+    Core/color.cpp \
     Core/IPipelineElement.cpp \
     Core/bitmap.cpp \
     Core/enums.cpp \
     Core/imageparams.cpp \
     Core/log.cpp \
     Core/pipeline.cpp \
+    Geometry/delaunator.cpp \
     Geometry/startrektransform.cpp \
     Geometry/triangle.cpp \
     Registrator/BaseStacker.cpp \
     Registrator/FastAligner.cpp \
+    Registrator/FastDetector.cpp \
     Registrator/registrator.cpp \
+    Registrator/SortingHat.cpp \
     Registrator/stacker.cpp \
+    Tools/BitmapTools.cpp \
     Tools/SystemTools.cpp \
     Tools/mathtools.cpp \
     Tools/Newton2D.cpp \
+    Transforms/AffineTransform.cpp \
     Transforms/BitmapDivisor.cpp \
+    Transforms/BitmapHealer.cpp \
+    Transforms/CenterObjectTransform.cpp \
     Transforms/CropTransform.cpp \
     Transforms/DebayerTransform.cpp \
     Transforms/DeconvTransform.cpp \
+    Transforms/DeflickerTransform.cpp \
+    Transforms/LaplacianTransform.cpp \
+    Transforms/LevelsTransform.cpp \
+    Transforms/MedianBlurTransform.cpp \
     Transforms/ResizeTransform.cpp \
     Transforms/SaturationTransform.cpp \
     Transforms/basetransform.cpp \
@@ -57,7 +72,7 @@ SOURCES += \
     Transforms/ChannelEqualizer.cpp \
     Transforms/converter.cpp \
     Transforms/deaberratetransform.cpp \
-    Transforms/HaloRemovalTransform.cpp \
+    Transforms/WarpTransform.cpp \
     Transforms/HistogramBuilder.cpp
 
 HEADERS += \
@@ -120,7 +135,6 @@ HEADERS += \
     Transforms/ChannelEqualizer.h \
     Transforms/converter.h \
     Transforms/deaberratetransform.h \
-    Transforms/HaloRemovalTransform.h \
     Transforms/HistogramBuilder.h
 unix {
     target.path = /usr/lib

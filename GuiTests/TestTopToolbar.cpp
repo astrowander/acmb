@@ -10,6 +10,7 @@ struct ToolbarFixture
     acmb::gui::ProcessingState processing;
     bool cudaAvailable = true;
     bool cuda = false;
+    bool autoCommitBeforeProcessing = false;
     int openCalls = 0, saveCalls = 0, runCalls = 0, stopCalls = 0, helpCalls = 0;
     size_t lastPosition = 0;
     bool lastReplace = false;
@@ -38,7 +39,7 @@ struct ToolbarFixture
         ImGui::Begin("Toolbar fixture", nullptr, ImGuiWindowFlags_NoDecoration);
         const acmb::gui::ToolbarActions actions{&open, &save, &run, &stop, &help};
         acmb::gui::DrawTopToolbar({ImGui::GetContentRegionAvail().x, 60}, actions,
-            [this] { return processing.IsBusy(); }, 3, true, cudaAvailable, cuda,
+            [this] { return processing.IsBusy(); }, 3, true, cudaAvailable, cuda, autoCommitBeforeProcessing,
             [this](const char* id) {
                 const auto min = ImGui::GetItemRectMin();
                 const auto max = ImGui::GetItemRectMax();
@@ -101,6 +102,10 @@ BEGIN_TEST(SettingsAndHelpMenusDispatchExistingStateAndAction)
     EXPECT_TRUE(fixture.centers.contains("Enable CUDA"));
     host.Click(fixture.centers.at("Enable CUDA"), draw);
     EXPECT_TRUE(fixture.cuda);
+    host.Click({600, 350}, draw);
+    host.Click(fixture.centers.at("Settings"), draw);
+    host.Click(fixture.centers.at("Auto-commit before processing"), draw);
+    EXPECT_TRUE(fixture.autoCommitBeforeProcessing);
     host.Click({600, 350}, draw); // Dismiss any open menu before the next action.
     host.Click(fixture.centers.at("Help"), draw);
     EXPECT_TRUE(fixture.centers.contains("Instructions"));
@@ -125,6 +130,7 @@ BEGIN_TEST(SettingsRespectCudaAvailabilityAndProcessingLocks)
     fixture.processing.Begin();
     host.Click(fixture.centers.at("Settings"), draw);
     EXPECT_FALSE(fixture.centers.contains("Enable CUDA"));
+    EXPECT_FALSE(fixture.centers.contains("Auto-commit before processing"));
     host.Click(fixture.centers.at("Help"), draw);
     EXPECT_FALSE(fixture.centers.contains("Instructions"));
     EXPECT_EQ(0, fixture.helpCalls);

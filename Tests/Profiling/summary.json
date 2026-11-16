@@ -1,0 +1,3303 @@
+{
+  "baseline-m22-512-rgb": {
+    "samples": [
+      {
+        "kind": "real",
+        "width": 512,
+        "height": 384,
+        "channels": 3,
+        "iterations": 8,
+        "wall_ms": 9176.2921,
+        "cpu_ms": 9125.0,
+        "phases": {
+          "total": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "stars": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "kernel_generation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "moment_fit": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "solver": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "forward_H": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "transpose_HT": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "ratio": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "update": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "input_conversion": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "output_conversion": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "cache_stats": {
+            "ms": 0.0,
+            "calls": 0
+          }
+        },
+        "checksum": 2734303643845801881,
+        "kernels": 0,
+        "max_kernel": 0,
+        "mean_taps": 0.0,
+        "peak_working_set_bytes": 1112772608
+      },
+      {
+        "kind": "real",
+        "width": 512,
+        "height": 384,
+        "channels": 3,
+        "iterations": 8,
+        "wall_ms": 9350.404,
+        "cpu_ms": 9218.75,
+        "phases": {
+          "total": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "stars": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "kernel_generation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "moment_fit": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "solver": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "forward_H": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "transpose_HT": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "ratio": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "update": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "input_conversion": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "output_conversion": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "cache_stats": {
+            "ms": 0.0,
+            "calls": 0
+          }
+        },
+        "checksum": 2734303643845801881,
+        "kernels": 0,
+        "max_kernel": 0,
+        "mean_taps": 0.0,
+        "peak_working_set_bytes": 1113530368
+      },
+      {
+        "kind": "real",
+        "width": 512,
+        "height": 384,
+        "channels": 3,
+        "iterations": 8,
+        "wall_ms": 9426.5241,
+        "cpu_ms": 9281.25,
+        "phases": {
+          "total": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "stars": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "kernel_generation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "moment_fit": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "solver": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "forward_H": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "transpose_HT": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "ratio": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "update": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "input_conversion": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "output_conversion": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "cache_stats": {
+            "ms": 0.0,
+            "calls": 0
+          }
+        },
+        "checksum": 2734303643845801881,
+        "kernels": 0,
+        "max_kernel": 0,
+        "mean_taps": 0.0,
+        "peak_working_set_bytes": 1113677824
+      }
+    ],
+    "median_wall_ms": 9350.404,
+    "min_wall_ms": 9176.2921,
+    "max_wall_ms": 9426.5241,
+    "representative": {
+      "kind": "real",
+      "width": 512,
+      "height": 384,
+      "channels": 3,
+      "iterations": 8,
+      "wall_ms": 9350.404,
+      "cpu_ms": 9218.75,
+      "phases": {
+        "total": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "stars": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "triangulation": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "rasterization": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "psf_cache": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "kernel_generation": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "moment_fit": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "solver": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "forward_H": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "transpose_HT": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "ratio": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "update": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "input_conversion": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "output_conversion": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "cache_stats": {
+          "ms": 0.0,
+          "calls": 0
+        }
+      },
+      "checksum": 2734303643845801881,
+      "kernels": 0,
+      "max_kernel": 0,
+      "mean_taps": 0.0,
+      "peak_working_set_bytes": 1113530368
+    }
+  },
+  "baseline-single-1024-gray": {
+    "samples": [
+      {
+        "kind": "single",
+        "width": 1024,
+        "height": 768,
+        "channels": 1,
+        "iterations": 8,
+        "wall_ms": 2149.0556,
+        "cpu_ms": 2140.625,
+        "phases": {
+          "total": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "stars": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "kernel_generation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "moment_fit": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "solver": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "forward_H": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "transpose_HT": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "ratio": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "update": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "input_conversion": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "output_conversion": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "cache_stats": {
+            "ms": 0.0,
+            "calls": 0
+          }
+        },
+        "checksum": 15818364086799825709,
+        "kernels": 0,
+        "max_kernel": 0,
+        "mean_taps": 0.0,
+        "peak_working_set_bytes": 61116416
+      },
+      {
+        "kind": "single",
+        "width": 1024,
+        "height": 768,
+        "channels": 1,
+        "iterations": 8,
+        "wall_ms": 2157.9706,
+        "cpu_ms": 2125.0,
+        "phases": {
+          "total": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "stars": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "kernel_generation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "moment_fit": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "solver": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "forward_H": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "transpose_HT": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "ratio": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "update": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "input_conversion": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "output_conversion": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "cache_stats": {
+            "ms": 0.0,
+            "calls": 0
+          }
+        },
+        "checksum": 15818364086799825709,
+        "kernels": 0,
+        "max_kernel": 0,
+        "mean_taps": 0.0,
+        "peak_working_set_bytes": 61120512
+      },
+      {
+        "kind": "single",
+        "width": 1024,
+        "height": 768,
+        "channels": 1,
+        "iterations": 8,
+        "wall_ms": 2137.8144,
+        "cpu_ms": 2125.0,
+        "phases": {
+          "total": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "stars": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "kernel_generation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "moment_fit": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "solver": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "forward_H": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "transpose_HT": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "ratio": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "update": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "input_conversion": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "output_conversion": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "cache_stats": {
+            "ms": 0.0,
+            "calls": 0
+          }
+        },
+        "checksum": 15818364086799825709,
+        "kernels": 0,
+        "max_kernel": 0,
+        "mean_taps": 0.0,
+        "peak_working_set_bytes": 61120512
+      }
+    ],
+    "median_wall_ms": 2149.0556,
+    "min_wall_ms": 2137.8144,
+    "max_wall_ms": 2157.9706,
+    "representative": {
+      "kind": "single",
+      "width": 1024,
+      "height": 768,
+      "channels": 1,
+      "iterations": 8,
+      "wall_ms": 2149.0556,
+      "cpu_ms": 2140.625,
+      "phases": {
+        "total": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "stars": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "triangulation": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "rasterization": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "psf_cache": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "kernel_generation": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "moment_fit": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "solver": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "forward_H": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "transpose_HT": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "ratio": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "update": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "input_conversion": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "output_conversion": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "cache_stats": {
+          "ms": 0.0,
+          "calls": 0
+        }
+      },
+      "checksum": 15818364086799825709,
+      "kernels": 0,
+      "max_kernel": 0,
+      "mean_taps": 0.0,
+      "peak_working_set_bytes": 61116416
+    }
+  },
+  "elliptic-512-gray": {
+    "samples": [
+      {
+        "kind": "elliptic",
+        "width": 512,
+        "height": 384,
+        "channels": 1,
+        "iterations": 8,
+        "wall_ms": 2976.1281,
+        "cpu_ms": 2953.125,
+        "phases": {
+          "total": {
+            "ms": 2976.1246,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 0.5717,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0049,
+            "calls": 1
+          },
+          "rasterization": {
+            "ms": 0.5699,
+            "calls": 1
+          },
+          "psf_cache": {
+            "ms": 1416.8097,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 1366.6257,
+            "calls": 71599
+          },
+          "moment_fit": {
+            "ms": 783.4989,
+            "calls": 71599
+          },
+          "solver": {
+            "ms": 1532.2601,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 823.677,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 702.787,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 1.912,
+            "calls": 8
+          },
+          "update": {
+            "ms": 1.8932,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 0.4799,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 0.3229,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.309,
+            "calls": 1
+          }
+        },
+        "checksum": 18135104270282142573,
+        "kernels": 71599,
+        "max_kernel": 21,
+        "mean_taps": 428.582194,
+        "peak_working_set_bytes": 301277184,
+        "detected_stars": 4,
+        "retained_stars": 4
+      },
+      {
+        "kind": "elliptic",
+        "width": 512,
+        "height": 384,
+        "channels": 1,
+        "iterations": 8,
+        "wall_ms": 3085.2598,
+        "cpu_ms": 3000.0,
+        "phases": {
+          "total": {
+            "ms": 3085.256,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 0.5792,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0046,
+            "calls": 1
+          },
+          "rasterization": {
+            "ms": 0.7028,
+            "calls": 1
+          },
+          "psf_cache": {
+            "ms": 1451.0871,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 1398.5945,
+            "calls": 71599
+          },
+          "moment_fit": {
+            "ms": 801.4244,
+            "calls": 71599
+          },
+          "solver": {
+            "ms": 1605.9506,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 873.0982,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 726.5994,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 2.259,
+            "calls": 8
+          },
+          "update": {
+            "ms": 1.9792,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 0.4728,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 0.3067,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.2734,
+            "calls": 1
+          }
+        },
+        "checksum": 18135104270282142573,
+        "kernels": 71599,
+        "max_kernel": 21,
+        "mean_taps": 428.582194,
+        "peak_working_set_bytes": 301490176,
+        "detected_stars": 4,
+        "retained_stars": 4
+      },
+      {
+        "kind": "elliptic",
+        "width": 512,
+        "height": 384,
+        "channels": 1,
+        "iterations": 8,
+        "wall_ms": 3031.151,
+        "cpu_ms": 2968.75,
+        "phases": {
+          "total": {
+            "ms": 3031.1473,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 0.5707,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.005,
+            "calls": 1
+          },
+          "rasterization": {
+            "ms": 0.6036,
+            "calls": 1
+          },
+          "psf_cache": {
+            "ms": 1406.4348,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 1362.1049,
+            "calls": 71599
+          },
+          "moment_fit": {
+            "ms": 780.2716,
+            "calls": 71599
+          },
+          "solver": {
+            "ms": 1596.1012,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 874.2799,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 715.7225,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 1.7908,
+            "calls": 8
+          },
+          "update": {
+            "ms": 2.1261,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 0.4371,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 0.4896,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.2636,
+            "calls": 1
+          }
+        },
+        "checksum": 18135104270282142573,
+        "kernels": 71599,
+        "max_kernel": 21,
+        "mean_taps": 428.582194,
+        "peak_working_set_bytes": 301527040,
+        "detected_stars": 4,
+        "retained_stars": 4
+      }
+    ],
+    "median_wall_ms": 3031.151,
+    "min_wall_ms": 2976.1281,
+    "max_wall_ms": 3085.2598,
+    "representative": {
+      "kind": "elliptic",
+      "width": 512,
+      "height": 384,
+      "channels": 1,
+      "iterations": 8,
+      "wall_ms": 3031.151,
+      "cpu_ms": 2968.75,
+      "phases": {
+        "total": {
+          "ms": 3031.1473,
+          "calls": 1
+        },
+        "stars": {
+          "ms": 0.5707,
+          "calls": 1
+        },
+        "triangulation": {
+          "ms": 0.005,
+          "calls": 1
+        },
+        "rasterization": {
+          "ms": 0.6036,
+          "calls": 1
+        },
+        "psf_cache": {
+          "ms": 1406.4348,
+          "calls": 1
+        },
+        "kernel_generation": {
+          "ms": 1362.1049,
+          "calls": 71599
+        },
+        "moment_fit": {
+          "ms": 780.2716,
+          "calls": 71599
+        },
+        "solver": {
+          "ms": 1596.1012,
+          "calls": 1
+        },
+        "forward_H": {
+          "ms": 874.2799,
+          "calls": 8
+        },
+        "transpose_HT": {
+          "ms": 715.7225,
+          "calls": 9
+        },
+        "ratio": {
+          "ms": 1.7908,
+          "calls": 8
+        },
+        "update": {
+          "ms": 2.1261,
+          "calls": 8
+        },
+        "input_conversion": {
+          "ms": 0.4371,
+          "calls": 1
+        },
+        "output_conversion": {
+          "ms": 0.4896,
+          "calls": 1
+        },
+        "cache_stats": {
+          "ms": 0.2636,
+          "calls": 1
+        }
+      },
+      "checksum": 18135104270282142573,
+      "kernels": 71599,
+      "max_kernel": 21,
+      "mean_taps": 428.582194,
+      "peak_working_set_bytes": 301527040,
+      "detected_stars": 4,
+      "retained_stars": 4
+    }
+  },
+  "m22-512-rgb": {
+    "samples": [
+      {
+        "kind": "real",
+        "width": 512,
+        "height": 384,
+        "channels": 3,
+        "iterations": 8,
+        "wall_ms": 9491.7706,
+        "cpu_ms": 9453.125,
+        "phases": {
+          "total": {
+            "ms": 9491.7539,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 1.9649,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0126,
+            "calls": 1
+          },
+          "rasterization": {
+            "ms": 1.4735,
+            "calls": 1
+          },
+          "psf_cache": {
+            "ms": 5550.1639,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 5451.6848,
+            "calls": 173265
+          },
+          "moment_fit": {
+            "ms": 3276.4959,
+            "calls": 173265
+          },
+          "solver": {
+            "ms": 3839.0608,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 2462.5088,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 1358.9813,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 5.5142,
+            "calls": 8
+          },
+          "update": {
+            "ms": 6.1325,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 1.3313,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 1.0601,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.5785,
+            "calls": 1
+          }
+        },
+        "checksum": 2734303643845801881,
+        "kernels": 173265,
+        "max_kernel": 35,
+        "mean_taps": 677.78007,
+        "peak_working_set_bytes": 1112813568,
+        "detected_stars": 53,
+        "retained_stars": 30
+      },
+      {
+        "kind": "real",
+        "width": 512,
+        "height": 384,
+        "channels": 3,
+        "iterations": 8,
+        "wall_ms": 9378.9683,
+        "cpu_ms": 9250.0,
+        "phases": {
+          "total": {
+            "ms": 9378.9639,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 2.2299,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0128,
+            "calls": 1
+          },
+          "rasterization": {
+            "ms": 1.5229,
+            "calls": 1
+          },
+          "psf_cache": {
+            "ms": 5539.5618,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 5442.8901,
+            "calls": 173265
+          },
+          "moment_fit": {
+            "ms": 3272.1461,
+            "calls": 173265
+          },
+          "solver": {
+            "ms": 3736.7701,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 2409.5391,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 1310.5182,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 5.0299,
+            "calls": 8
+          },
+          "update": {
+            "ms": 5.8822,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 1.3209,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 1.0628,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.5027,
+            "calls": 1
+          }
+        },
+        "checksum": 2734303643845801881,
+        "kernels": 173265,
+        "max_kernel": 35,
+        "mean_taps": 677.78007,
+        "peak_working_set_bytes": 1113419776,
+        "detected_stars": 53,
+        "retained_stars": 30
+      },
+      {
+        "kind": "real",
+        "width": 512,
+        "height": 384,
+        "channels": 3,
+        "iterations": 8,
+        "wall_ms": 9497.4036,
+        "cpu_ms": 9406.25,
+        "phases": {
+          "total": {
+            "ms": 9497.4004,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 2.0077,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0125,
+            "calls": 1
+          },
+          "rasterization": {
+            "ms": 1.4844,
+            "calls": 1
+          },
+          "psf_cache": {
+            "ms": 5461.9923,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 5367.6493,
+            "calls": 173265
+          },
+          "moment_fit": {
+            "ms": 3225.6321,
+            "calls": 173265
+          },
+          "solver": {
+            "ms": 3929.477,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 2511.4781,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 1400.1089,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 5.2873,
+            "calls": 8
+          },
+          "update": {
+            "ms": 6.5391,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 1.315,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 1.3727,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.5328,
+            "calls": 1
+          }
+        },
+        "checksum": 2734303643845801881,
+        "kernels": 173265,
+        "max_kernel": 35,
+        "mean_taps": 677.78007,
+        "peak_working_set_bytes": 1114132480,
+        "detected_stars": 53,
+        "retained_stars": 30
+      }
+    ],
+    "median_wall_ms": 9491.7706,
+    "min_wall_ms": 9378.9683,
+    "max_wall_ms": 9497.4036,
+    "representative": {
+      "kind": "real",
+      "width": 512,
+      "height": 384,
+      "channels": 3,
+      "iterations": 8,
+      "wall_ms": 9491.7706,
+      "cpu_ms": 9453.125,
+      "phases": {
+        "total": {
+          "ms": 9491.7539,
+          "calls": 1
+        },
+        "stars": {
+          "ms": 1.9649,
+          "calls": 1
+        },
+        "triangulation": {
+          "ms": 0.0126,
+          "calls": 1
+        },
+        "rasterization": {
+          "ms": 1.4735,
+          "calls": 1
+        },
+        "psf_cache": {
+          "ms": 5550.1639,
+          "calls": 1
+        },
+        "kernel_generation": {
+          "ms": 5451.6848,
+          "calls": 173265
+        },
+        "moment_fit": {
+          "ms": 3276.4959,
+          "calls": 173265
+        },
+        "solver": {
+          "ms": 3839.0608,
+          "calls": 1
+        },
+        "forward_H": {
+          "ms": 2462.5088,
+          "calls": 8
+        },
+        "transpose_HT": {
+          "ms": 1358.9813,
+          "calls": 9
+        },
+        "ratio": {
+          "ms": 5.5142,
+          "calls": 8
+        },
+        "update": {
+          "ms": 6.1325,
+          "calls": 8
+        },
+        "input_conversion": {
+          "ms": 1.3313,
+          "calls": 1
+        },
+        "output_conversion": {
+          "ms": 1.0601,
+          "calls": 1
+        },
+        "cache_stats": {
+          "ms": 0.5785,
+          "calls": 1
+        }
+      },
+      "checksum": 2734303643845801881,
+      "kernels": 173265,
+      "max_kernel": 35,
+      "mean_taps": 677.78007,
+      "peak_working_set_bytes": 1112813568,
+      "detected_stars": 53,
+      "retained_stars": 30
+    }
+  },
+  "m22-full-rgb": {
+    "samples": [
+      {
+        "kind": "real",
+        "width": 1000,
+        "height": 1000,
+        "channels": 3,
+        "iterations": 8,
+        "wall_ms": 65536.8634,
+        "cpu_ms": 64968.75,
+        "phases": {
+          "total": {
+            "ms": 65536.8336,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 10.4773,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0556,
+            "calls": 1
+          },
+          "rasterization": {
+            "ms": 8.7006,
+            "calls": 1
+          },
+          "psf_cache": {
+            "ms": 38518.3136,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 37950.6025,
+            "calls": 757854
+          },
+          "moment_fit": {
+            "ms": 24441.571,
+            "calls": 757854
+          },
+          "solver": {
+            "ms": 25715.7113,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 16716.4824,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 8909.8829,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 28.0362,
+            "calls": 8
+          },
+          "update": {
+            "ms": 30.5358,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 6.6998,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 5.4606,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 2.4833,
+            "calls": 1
+          }
+        },
+        "checksum": 14430357539350625898,
+        "kernels": 757854,
+        "max_kernel": 49,
+        "mean_taps": 920.32004,
+        "peak_working_set_bytes": 6722842624,
+        "detected_stars": 396,
+        "retained_stars": 159
+      },
+      {
+        "kind": "real",
+        "width": 1000,
+        "height": 1000,
+        "channels": 3,
+        "iterations": 8,
+        "wall_ms": 68931.2091,
+        "cpu_ms": 67562.5,
+        "phases": {
+          "total": {
+            "ms": 68931.2054,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 10.6836,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0554,
+            "calls": 1
+          },
+          "rasterization": {
+            "ms": 8.7009,
+            "calls": 1
+          },
+          "psf_cache": {
+            "ms": 40946.8504,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 40323.8706,
+            "calls": 757854
+          },
+          "moment_fit": {
+            "ms": 26499.6036,
+            "calls": 757854
+          },
+          "solver": {
+            "ms": 26234.287,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 17032.6251,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 9110.4164,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 29.3986,
+            "calls": 8
+          },
+          "update": {
+            "ms": 31.1165,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 6.7498,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 5.6195,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 2.9249,
+            "calls": 1
+          }
+        },
+        "checksum": 14430357539350625898,
+        "kernels": 757854,
+        "max_kernel": 49,
+        "mean_taps": 920.32004,
+        "peak_working_set_bytes": 6730866688,
+        "detected_stars": 396,
+        "retained_stars": 159
+      },
+      {
+        "kind": "real",
+        "width": 1000,
+        "height": 1000,
+        "channels": 3,
+        "iterations": 8,
+        "wall_ms": 68407.7044,
+        "cpu_ms": 67968.75,
+        "phases": {
+          "total": {
+            "ms": 68407.6997,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 10.6932,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0543,
+            "calls": 1
+          },
+          "rasterization": {
+            "ms": 8.7148,
+            "calls": 1
+          },
+          "psf_cache": {
+            "ms": 40673.2915,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 40060.8111,
+            "calls": 757854
+          },
+          "moment_fit": {
+            "ms": 26621.7545,
+            "calls": 757854
+          },
+          "solver": {
+            "ms": 25860.4663,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 16824.1685,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 8945.7233,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 29.7343,
+            "calls": 8
+          },
+          "update": {
+            "ms": 30.0363,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 6.7705,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 5.5349,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 2.4809,
+            "calls": 1
+          }
+        },
+        "checksum": 14430357539350625898,
+        "kernels": 757854,
+        "max_kernel": 49,
+        "mean_taps": 920.32004,
+        "peak_working_set_bytes": 6737088512,
+        "detected_stars": 396,
+        "retained_stars": 159
+      }
+    ],
+    "median_wall_ms": 68407.7044,
+    "min_wall_ms": 65536.8634,
+    "max_wall_ms": 68931.2091,
+    "representative": {
+      "kind": "real",
+      "width": 1000,
+      "height": 1000,
+      "channels": 3,
+      "iterations": 8,
+      "wall_ms": 68407.7044,
+      "cpu_ms": 67968.75,
+      "phases": {
+        "total": {
+          "ms": 68407.6997,
+          "calls": 1
+        },
+        "stars": {
+          "ms": 10.6932,
+          "calls": 1
+        },
+        "triangulation": {
+          "ms": 0.0543,
+          "calls": 1
+        },
+        "rasterization": {
+          "ms": 8.7148,
+          "calls": 1
+        },
+        "psf_cache": {
+          "ms": 40673.2915,
+          "calls": 1
+        },
+        "kernel_generation": {
+          "ms": 40060.8111,
+          "calls": 757854
+        },
+        "moment_fit": {
+          "ms": 26621.7545,
+          "calls": 757854
+        },
+        "solver": {
+          "ms": 25860.4663,
+          "calls": 1
+        },
+        "forward_H": {
+          "ms": 16824.1685,
+          "calls": 8
+        },
+        "transpose_HT": {
+          "ms": 8945.7233,
+          "calls": 9
+        },
+        "ratio": {
+          "ms": 29.7343,
+          "calls": 8
+        },
+        "update": {
+          "ms": 30.0363,
+          "calls": 8
+        },
+        "input_conversion": {
+          "ms": 6.7705,
+          "calls": 1
+        },
+        "output_conversion": {
+          "ms": 5.5349,
+          "calls": 1
+        },
+        "cache_stats": {
+          "ms": 2.4809,
+          "calls": 1
+        }
+      },
+      "checksum": 14430357539350625898,
+      "kernels": 757854,
+      "max_kernel": 49,
+      "mean_taps": 920.32004,
+      "peak_working_set_bytes": 6737088512,
+      "detected_stars": 396,
+      "retained_stars": 159
+    }
+  },
+  "single-1024-gray": {
+    "samples": [
+      {
+        "kind": "single",
+        "width": 1024,
+        "height": 768,
+        "channels": 1,
+        "iterations": 8,
+        "wall_ms": 2275.4426,
+        "cpu_ms": 2250.0,
+        "phases": {
+          "total": {
+            "ms": 2275.4383,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 2.005,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.1834,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0182,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.0151,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 2270.5959,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 1215.839,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 1030.1192,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 7.2646,
+            "calls": 8
+          },
+          "update": {
+            "ms": 9.0538,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 1.7065,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 1.4691,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.464,
+            "calls": 1
+          }
+        },
+        "checksum": 15818364086799825709,
+        "kernels": 1,
+        "max_kernel": 13,
+        "mean_taps": 169.0,
+        "peak_working_set_bytes": 60448768,
+        "detected_stars": 1,
+        "retained_stars": 1
+      },
+      {
+        "kind": "single",
+        "width": 1024,
+        "height": 768,
+        "channels": 1,
+        "iterations": 8,
+        "wall_ms": 2244.8971,
+        "cpu_ms": 2171.875,
+        "phases": {
+          "total": {
+            "ms": 2244.8922,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 2.1459,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.3331,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0252,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.0161,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 2239.7172,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 1202.2166,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 1013.2605,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 7.4328,
+            "calls": 8
+          },
+          "update": {
+            "ms": 8.0962,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 2.286,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 1.3773,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.502,
+            "calls": 1
+          }
+        },
+        "checksum": 15818364086799825709,
+        "kernels": 1,
+        "max_kernel": 13,
+        "mean_taps": 169.0,
+        "peak_working_set_bytes": 60456960,
+        "detected_stars": 1,
+        "retained_stars": 1
+      },
+      {
+        "kind": "single",
+        "width": 1024,
+        "height": 768,
+        "channels": 1,
+        "iterations": 8,
+        "wall_ms": 2217.6906,
+        "cpu_ms": 2156.25,
+        "phases": {
+          "total": {
+            "ms": 2217.6874,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 1.7397,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.1702,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0107,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.008,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 2213.3747,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 1193.2976,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 996.2472,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 7.6757,
+            "calls": 8
+          },
+          "update": {
+            "ms": 8.2708,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 1.7163,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 1.3488,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.4723,
+            "calls": 1
+          }
+        },
+        "checksum": 15818364086799825709,
+        "kernels": 1,
+        "max_kernel": 13,
+        "mean_taps": 169.0,
+        "peak_working_set_bytes": 60456960,
+        "detected_stars": 1,
+        "retained_stars": 1
+      }
+    ],
+    "median_wall_ms": 2244.8971,
+    "min_wall_ms": 2217.6906,
+    "max_wall_ms": 2275.4426,
+    "representative": {
+      "kind": "single",
+      "width": 1024,
+      "height": 768,
+      "channels": 1,
+      "iterations": 8,
+      "wall_ms": 2244.8971,
+      "cpu_ms": 2171.875,
+      "phases": {
+        "total": {
+          "ms": 2244.8922,
+          "calls": 1
+        },
+        "stars": {
+          "ms": 2.1459,
+          "calls": 1
+        },
+        "triangulation": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "rasterization": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "psf_cache": {
+          "ms": 0.3331,
+          "calls": 1
+        },
+        "kernel_generation": {
+          "ms": 0.0252,
+          "calls": 1
+        },
+        "moment_fit": {
+          "ms": 0.0161,
+          "calls": 1
+        },
+        "solver": {
+          "ms": 2239.7172,
+          "calls": 1
+        },
+        "forward_H": {
+          "ms": 1202.2166,
+          "calls": 8
+        },
+        "transpose_HT": {
+          "ms": 1013.2605,
+          "calls": 9
+        },
+        "ratio": {
+          "ms": 7.4328,
+          "calls": 8
+        },
+        "update": {
+          "ms": 8.0962,
+          "calls": 8
+        },
+        "input_conversion": {
+          "ms": 2.286,
+          "calls": 1
+        },
+        "output_conversion": {
+          "ms": 1.3773,
+          "calls": 1
+        },
+        "cache_stats": {
+          "ms": 0.502,
+          "calls": 1
+        }
+      },
+      "checksum": 15818364086799825709,
+      "kernels": 1,
+      "max_kernel": 13,
+      "mean_taps": 169.0,
+      "peak_working_set_bytes": 60456960,
+      "detected_stars": 1,
+      "retained_stars": 1
+    }
+  },
+  "single-1024-rgb": {
+    "samples": [
+      {
+        "kind": "single",
+        "width": 1024,
+        "height": 768,
+        "channels": 3,
+        "iterations": 8,
+        "wall_ms": 3471.4024,
+        "cpu_ms": 3437.5,
+        "phases": {
+          "total": {
+            "ms": 3471.3977,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 2.0243,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.1722,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0142,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.0114,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 3463.012,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 2146.7261,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 1244.4712,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 23.2046,
+            "calls": 8
+          },
+          "update": {
+            "ms": 23.8158,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 5.6586,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 4.7587,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.5079,
+            "calls": 1
+          }
+        },
+        "checksum": 14462861410999594413,
+        "kernels": 1,
+        "max_kernel": 13,
+        "mean_taps": 169.0,
+        "peak_working_set_bytes": 161656832,
+        "detected_stars": 1,
+        "retained_stars": 1
+      },
+      {
+        "kind": "single",
+        "width": 1024,
+        "height": 768,
+        "channels": 3,
+        "iterations": 8,
+        "wall_ms": 3447.5808,
+        "cpu_ms": 3406.25,
+        "phases": {
+          "total": {
+            "ms": 3447.5766,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 1.9266,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.1615,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0115,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.008,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 3439.273,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 2127.3046,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 1240.307,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 22.5407,
+            "calls": 8
+          },
+          "update": {
+            "ms": 23.8353,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 6.0024,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 4.5211,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.6626,
+            "calls": 1
+          }
+        },
+        "checksum": 14462861410999594413,
+        "kernels": 1,
+        "max_kernel": 13,
+        "mean_taps": 169.0,
+        "peak_working_set_bytes": 161783808,
+        "detected_stars": 1,
+        "retained_stars": 1
+      },
+      {
+        "kind": "single",
+        "width": 1024,
+        "height": 768,
+        "channels": 3,
+        "iterations": 8,
+        "wall_ms": 3436.8025,
+        "cpu_ms": 3406.25,
+        "phases": {
+          "total": {
+            "ms": 3436.7988,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 1.9817,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.1687,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0108,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.008,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 3428.6454,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 2119.3073,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 1238.1222,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 21.0628,
+            "calls": 8
+          },
+          "update": {
+            "ms": 24.7245,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 5.9669,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 4.3141,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.4727,
+            "calls": 1
+          }
+        },
+        "checksum": 14462861410999594413,
+        "kernels": 1,
+        "max_kernel": 13,
+        "mean_taps": 169.0,
+        "peak_working_set_bytes": 161816576,
+        "detected_stars": 1,
+        "retained_stars": 1
+      }
+    ],
+    "median_wall_ms": 3447.5808,
+    "min_wall_ms": 3436.8025,
+    "max_wall_ms": 3471.4024,
+    "representative": {
+      "kind": "single",
+      "width": 1024,
+      "height": 768,
+      "channels": 3,
+      "iterations": 8,
+      "wall_ms": 3447.5808,
+      "cpu_ms": 3406.25,
+      "phases": {
+        "total": {
+          "ms": 3447.5766,
+          "calls": 1
+        },
+        "stars": {
+          "ms": 1.9266,
+          "calls": 1
+        },
+        "triangulation": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "rasterization": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "psf_cache": {
+          "ms": 0.1615,
+          "calls": 1
+        },
+        "kernel_generation": {
+          "ms": 0.0115,
+          "calls": 1
+        },
+        "moment_fit": {
+          "ms": 0.008,
+          "calls": 1
+        },
+        "solver": {
+          "ms": 3439.273,
+          "calls": 1
+        },
+        "forward_H": {
+          "ms": 2127.3046,
+          "calls": 8
+        },
+        "transpose_HT": {
+          "ms": 1240.307,
+          "calls": 9
+        },
+        "ratio": {
+          "ms": 22.5407,
+          "calls": 8
+        },
+        "update": {
+          "ms": 23.8353,
+          "calls": 8
+        },
+        "input_conversion": {
+          "ms": 6.0024,
+          "calls": 1
+        },
+        "output_conversion": {
+          "ms": 4.5211,
+          "calls": 1
+        },
+        "cache_stats": {
+          "ms": 0.6626,
+          "calls": 1
+        }
+      },
+      "checksum": 14462861410999594413,
+      "kernels": 1,
+      "max_kernel": 13,
+      "mean_taps": 169.0,
+      "peak_working_set_bytes": 161783808,
+      "detected_stars": 1,
+      "retained_stars": 1
+    }
+  },
+  "single-512-gray": {
+    "samples": [
+      {
+        "kind": "single",
+        "width": 512,
+        "height": 384,
+        "channels": 1,
+        "iterations": 8,
+        "wall_ms": 530.6261,
+        "cpu_ms": 500.0,
+        "phases": {
+          "total": {
+            "ms": 530.6232,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 0.3833,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.0326,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0118,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.0086,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 529.5278,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 294.5022,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 229.1057,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 1.8008,
+            "calls": 8
+          },
+          "update": {
+            "ms": 1.9102,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 0.4931,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 0.3358,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.1153,
+            "calls": 1
+          }
+        },
+        "kernels": 1,
+        "max_kernel": 13,
+        "mean_taps": 169.0,
+        "peak_working_set_bytes": 21442560
+      },
+      {
+        "kind": "single",
+        "width": 512,
+        "height": 384,
+        "channels": 1,
+        "iterations": 8,
+        "wall_ms": 538.5251,
+        "cpu_ms": 531.25,
+        "phases": {
+          "total": {
+            "ms": 538.5216,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 0.3653,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.0312,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0108,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.0082,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 537.285,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 293.6862,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 236.9765,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 1.5819,
+            "calls": 8
+          },
+          "update": {
+            "ms": 1.769,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 0.996,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 0.3156,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.3223,
+            "calls": 1
+          }
+        },
+        "kernels": 1,
+        "max_kernel": 13,
+        "mean_taps": 169.0,
+        "peak_working_set_bytes": 21454848
+      },
+      {
+        "kind": "single",
+        "width": 512,
+        "height": 384,
+        "channels": 1,
+        "iterations": 8,
+        "wall_ms": 530.8088,
+        "cpu_ms": 531.25,
+        "phases": {
+          "total": {
+            "ms": 530.8056,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 0.3655,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.0731,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0129,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.0093,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 529.4804,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 292.9549,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 230.68,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 1.6117,
+            "calls": 8
+          },
+          "update": {
+            "ms": 1.796,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 0.646,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 0.3352,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.2191,
+            "calls": 1
+          }
+        },
+        "kernels": 1,
+        "max_kernel": 13,
+        "mean_taps": 169.0,
+        "peak_working_set_bytes": 21454848
+      }
+    ],
+    "median_wall_ms": 530.8088,
+    "min_wall_ms": 530.6261,
+    "max_wall_ms": 538.5251,
+    "representative": {
+      "kind": "single",
+      "width": 512,
+      "height": 384,
+      "channels": 1,
+      "iterations": 8,
+      "wall_ms": 530.8088,
+      "cpu_ms": 531.25,
+      "phases": {
+        "total": {
+          "ms": 530.8056,
+          "calls": 1
+        },
+        "stars": {
+          "ms": 0.3655,
+          "calls": 1
+        },
+        "triangulation": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "rasterization": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "psf_cache": {
+          "ms": 0.0731,
+          "calls": 1
+        },
+        "kernel_generation": {
+          "ms": 0.0129,
+          "calls": 1
+        },
+        "moment_fit": {
+          "ms": 0.0093,
+          "calls": 1
+        },
+        "solver": {
+          "ms": 529.4804,
+          "calls": 1
+        },
+        "forward_H": {
+          "ms": 292.9549,
+          "calls": 8
+        },
+        "transpose_HT": {
+          "ms": 230.68,
+          "calls": 9
+        },
+        "ratio": {
+          "ms": 1.6117,
+          "calls": 8
+        },
+        "update": {
+          "ms": 1.796,
+          "calls": 8
+        },
+        "input_conversion": {
+          "ms": 0.646,
+          "calls": 1
+        },
+        "output_conversion": {
+          "ms": 0.3352,
+          "calls": 1
+        },
+        "cache_stats": {
+          "ms": 0.2191,
+          "calls": 1
+        }
+      },
+      "kernels": 1,
+      "max_kernel": 13,
+      "mean_taps": 169.0,
+      "peak_working_set_bytes": 21454848
+    }
+  },
+  "varying-1024-gray": {
+    "samples": [
+      {
+        "kind": "varying",
+        "width": 1024,
+        "height": 768,
+        "channels": 1,
+        "iterations": 8,
+        "wall_ms": 2097.8216,
+        "cpu_ms": 2093.75,
+        "phases": {
+          "total": {
+            "ms": 2097.8179,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 1.8675,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.1759,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0178,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.0123,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 2093.3194,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 1158.5133,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 912.3452,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 7.0535,
+            "calls": 8
+          },
+          "update": {
+            "ms": 7.6761,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 1.7107,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 1.4803,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.4507,
+            "calls": 1
+          }
+        },
+        "kernels": 1,
+        "max_kernel": 13,
+        "mean_taps": 169.0,
+        "peak_working_set_bytes": 60387328
+      },
+      {
+        "kind": "varying",
+        "width": 1024,
+        "height": 768,
+        "channels": 1,
+        "iterations": 8,
+        "wall_ms": 2098.2841,
+        "cpu_ms": 2093.75,
+        "phases": {
+          "total": {
+            "ms": 2098.2811,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 1.8638,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.1673,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0136,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.0081,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 2093.7489,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 1165.1693,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 905.3987,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 7.2679,
+            "calls": 8
+          },
+          "update": {
+            "ms": 7.4759,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 2.0546,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 1.4711,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.476,
+            "calls": 1
+          }
+        },
+        "kernels": 1,
+        "max_kernel": 13,
+        "mean_taps": 169.0,
+        "peak_working_set_bytes": 60399616
+      },
+      {
+        "kind": "varying",
+        "width": 1024,
+        "height": 768,
+        "channels": 1,
+        "iterations": 8,
+        "wall_ms": 2095.1766,
+        "cpu_ms": 2062.5,
+        "phases": {
+          "total": {
+            "ms": 2095.1731,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 1.7739,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.1677,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0131,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.0079,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 2090.8505,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 1157.0458,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 911.327,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 7.2105,
+            "calls": 8
+          },
+          "update": {
+            "ms": 7.6751,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 1.6972,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 1.3719,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.4507,
+            "calls": 1
+          }
+        },
+        "kernels": 1,
+        "max_kernel": 13,
+        "mean_taps": 169.0,
+        "peak_working_set_bytes": 60399616
+      }
+    ],
+    "median_wall_ms": 2097.8216,
+    "min_wall_ms": 2095.1766,
+    "max_wall_ms": 2098.2841,
+    "representative": {
+      "kind": "varying",
+      "width": 1024,
+      "height": 768,
+      "channels": 1,
+      "iterations": 8,
+      "wall_ms": 2097.8216,
+      "cpu_ms": 2093.75,
+      "phases": {
+        "total": {
+          "ms": 2097.8179,
+          "calls": 1
+        },
+        "stars": {
+          "ms": 1.8675,
+          "calls": 1
+        },
+        "triangulation": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "rasterization": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "psf_cache": {
+          "ms": 0.1759,
+          "calls": 1
+        },
+        "kernel_generation": {
+          "ms": 0.0178,
+          "calls": 1
+        },
+        "moment_fit": {
+          "ms": 0.0123,
+          "calls": 1
+        },
+        "solver": {
+          "ms": 2093.3194,
+          "calls": 1
+        },
+        "forward_H": {
+          "ms": 1158.5133,
+          "calls": 8
+        },
+        "transpose_HT": {
+          "ms": 912.3452,
+          "calls": 9
+        },
+        "ratio": {
+          "ms": 7.0535,
+          "calls": 8
+        },
+        "update": {
+          "ms": 7.6761,
+          "calls": 8
+        },
+        "input_conversion": {
+          "ms": 1.7107,
+          "calls": 1
+        },
+        "output_conversion": {
+          "ms": 1.4803,
+          "calls": 1
+        },
+        "cache_stats": {
+          "ms": 0.4507,
+          "calls": 1
+        }
+      },
+      "kernels": 1,
+      "max_kernel": 13,
+      "mean_taps": 169.0,
+      "peak_working_set_bytes": 60387328
+    }
+  },
+  "varying-diagnostic": {
+    "samples": [
+      {
+        "kind": "varying",
+        "width": 1024,
+        "height": 768,
+        "channels": 1,
+        "iterations": 1,
+        "wall_ms": 375.7009,
+        "cpu_ms": 375.0,
+        "phases": {
+          "total": {
+            "ms": 375.6981,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 1.8309,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.1824,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0176,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.0121,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 371.2845,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 144.1865,
+            "calls": 1
+          },
+          "transpose_HT": {
+            "ms": 217.8264,
+            "calls": 2
+          },
+          "ratio": {
+            "ms": 0.9952,
+            "calls": 1
+          },
+          "update": {
+            "ms": 0.8833,
+            "calls": 1
+          },
+          "input_conversion": {
+            "ms": 1.6704,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 1.3454,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.4451,
+            "calls": 1
+          }
+        },
+        "checksum": 6427069247694190467,
+        "kernels": 1,
+        "max_kernel": 13,
+        "mean_taps": 169.0,
+        "peak_working_set_bytes": 60473344,
+        "detected_stars": 4,
+        "retained_stars": 2
+      }
+    ],
+    "median_wall_ms": 375.7009,
+    "min_wall_ms": 375.7009,
+    "max_wall_ms": 375.7009,
+    "representative": {
+      "kind": "varying",
+      "width": 1024,
+      "height": 768,
+      "channels": 1,
+      "iterations": 1,
+      "wall_ms": 375.7009,
+      "cpu_ms": 375.0,
+      "phases": {
+        "total": {
+          "ms": 375.6981,
+          "calls": 1
+        },
+        "stars": {
+          "ms": 1.8309,
+          "calls": 1
+        },
+        "triangulation": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "rasterization": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "psf_cache": {
+          "ms": 0.1824,
+          "calls": 1
+        },
+        "kernel_generation": {
+          "ms": 0.0176,
+          "calls": 1
+        },
+        "moment_fit": {
+          "ms": 0.0121,
+          "calls": 1
+        },
+        "solver": {
+          "ms": 371.2845,
+          "calls": 1
+        },
+        "forward_H": {
+          "ms": 144.1865,
+          "calls": 1
+        },
+        "transpose_HT": {
+          "ms": 217.8264,
+          "calls": 2
+        },
+        "ratio": {
+          "ms": 0.9952,
+          "calls": 1
+        },
+        "update": {
+          "ms": 0.8833,
+          "calls": 1
+        },
+        "input_conversion": {
+          "ms": 1.6704,
+          "calls": 1
+        },
+        "output_conversion": {
+          "ms": 1.3454,
+          "calls": 1
+        },
+        "cache_stats": {
+          "ms": 0.4451,
+          "calls": 1
+        }
+      },
+      "checksum": 6427069247694190467,
+      "kernels": 1,
+      "max_kernel": 13,
+      "mean_taps": 169.0,
+      "peak_working_set_bytes": 60473344,
+      "detected_stars": 4,
+      "retained_stars": 2
+    }
+  },
+  "wide-1024-rgb": {
+    "samples": [
+      {
+        "kind": "wide",
+        "width": 1024,
+        "height": 768,
+        "channels": 3,
+        "iterations": 8,
+        "wall_ms": 8765.3795,
+        "cpu_ms": 8671.875,
+        "phases": {
+          "total": {
+            "ms": 8765.3767,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 2.143,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.1919,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0332,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.0226,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 8756.5987,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 5544.0364,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 3140.3982,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 23.7248,
+            "calls": 8
+          },
+          "update": {
+            "ms": 23.2046,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 5.2931,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 5.2654,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.4528,
+            "calls": 1
+          }
+        },
+        "kernels": 1,
+        "max_kernel": 21,
+        "mean_taps": 441.0,
+        "peak_working_set_bytes": 161701888
+      },
+      {
+        "kind": "wide",
+        "width": 1024,
+        "height": 768,
+        "channels": 3,
+        "iterations": 8,
+        "wall_ms": 8656.0212,
+        "cpu_ms": 8562.5,
+        "phases": {
+          "total": {
+            "ms": 8656.0186,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 1.8824,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.1799,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0263,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.0163,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 8647.6423,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 5465.6574,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 3110.4855,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 22.3682,
+            "calls": 8
+          },
+          "update": {
+            "ms": 24.9258,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 5.5184,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 4.4051,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.4383,
+            "calls": 1
+          }
+        },
+        "kernels": 1,
+        "max_kernel": 21,
+        "mean_taps": 441.0,
+        "peak_working_set_bytes": 161779712
+      },
+      {
+        "kind": "wide",
+        "width": 1024,
+        "height": 768,
+        "channels": 3,
+        "iterations": 8,
+        "wall_ms": 8640.9403,
+        "cpu_ms": 8546.875,
+        "phases": {
+          "total": {
+            "ms": 8640.9375,
+            "calls": 1
+          },
+          "stars": {
+            "ms": 1.8462,
+            "calls": 1
+          },
+          "triangulation": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "rasterization": {
+            "ms": 0.0,
+            "calls": 0
+          },
+          "psf_cache": {
+            "ms": 0.1898,
+            "calls": 1
+          },
+          "kernel_generation": {
+            "ms": 0.0272,
+            "calls": 1
+          },
+          "moment_fit": {
+            "ms": 0.0168,
+            "calls": 1
+          },
+          "solver": {
+            "ms": 8632.8921,
+            "calls": 1
+          },
+          "forward_H": {
+            "ms": 5461.1752,
+            "calls": 8
+          },
+          "transpose_HT": {
+            "ms": 3100.4483,
+            "calls": 9
+          },
+          "ratio": {
+            "ms": 22.8184,
+            "calls": 8
+          },
+          "update": {
+            "ms": 23.9043,
+            "calls": 8
+          },
+          "input_conversion": {
+            "ms": 5.2678,
+            "calls": 1
+          },
+          "output_conversion": {
+            "ms": 4.7679,
+            "calls": 1
+          },
+          "cache_stats": {
+            "ms": 0.4676,
+            "calls": 1
+          }
+        },
+        "kernels": 1,
+        "max_kernel": 21,
+        "mean_taps": 441.0,
+        "peak_working_set_bytes": 161779712
+      }
+    ],
+    "median_wall_ms": 8656.0212,
+    "min_wall_ms": 8640.9403,
+    "max_wall_ms": 8765.3795,
+    "representative": {
+      "kind": "wide",
+      "width": 1024,
+      "height": 768,
+      "channels": 3,
+      "iterations": 8,
+      "wall_ms": 8656.0212,
+      "cpu_ms": 8562.5,
+      "phases": {
+        "total": {
+          "ms": 8656.0186,
+          "calls": 1
+        },
+        "stars": {
+          "ms": 1.8824,
+          "calls": 1
+        },
+        "triangulation": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "rasterization": {
+          "ms": 0.0,
+          "calls": 0
+        },
+        "psf_cache": {
+          "ms": 0.1799,
+          "calls": 1
+        },
+        "kernel_generation": {
+          "ms": 0.0263,
+          "calls": 1
+        },
+        "moment_fit": {
+          "ms": 0.0163,
+          "calls": 1
+        },
+        "solver": {
+          "ms": 8647.6423,
+          "calls": 1
+        },
+        "forward_H": {
+          "ms": 5465.6574,
+          "calls": 8
+        },
+        "transpose_HT": {
+          "ms": 3110.4855,
+          "calls": 9
+        },
+        "ratio": {
+          "ms": 22.3682,
+          "calls": 8
+        },
+        "update": {
+          "ms": 24.9258,
+          "calls": 8
+        },
+        "input_conversion": {
+          "ms": 5.5184,
+          "calls": 1
+        },
+        "output_conversion": {
+          "ms": 4.4051,
+          "calls": 1
+        },
+        "cache_stats": {
+          "ms": 0.4383,
+          "calls": 1
+        }
+      },
+      "kernels": 1,
+      "max_kernel": 21,
+      "mean_taps": 441.0,
+      "peak_working_set_bytes": 161779712
+    }
+  }
+}

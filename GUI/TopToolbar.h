@@ -18,7 +18,7 @@ struct ToolbarActions
 
 inline void DrawTopToolbar(ImVec2 size, const ToolbarActions& actions,
     const std::function<bool()>& isLocked, size_t position, bool replace,
-    bool cudaAvailable, bool& enableCuda,
+    bool cudaAvailable, bool& enableCuda, bool& autoCommitBeforeProcessing,
     const std::function<void(const char*)>& observeItem = {},
     const std::function<void()>& drawLayoutMenu = {})
 {
@@ -49,6 +49,8 @@ inline void DrawTopToolbar(ImVec2 size, const ToolbarActions& actions,
             {
                 ImGui::MenuItem("Enable CUDA", nullptr, &enableCuda, cudaAvailable && !isLocked());
                 observe("Enable CUDA");
+                ImGui::MenuItem("Auto-commit before processing", nullptr, &autoCommitBeforeProcessing);
+                observe("Auto-commit before processing");
                 ImGui::EndMenu();
             }
             const bool helpOpen = ImGui::BeginMenu("Help", !isLocked());

@@ -91,7 +91,7 @@ protected:
 
     StackMode _stackMode;
 
-    void CalculateAligningGrid( const std::vector<std::vector<Star>>& stars  );
+    bool CalculateAligningGrid( const std::vector<std::vector<Star>>& stars );
 
 public:
     /// creates an instance with the given images

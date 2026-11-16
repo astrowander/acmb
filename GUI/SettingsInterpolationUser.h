@@ -14,6 +14,7 @@ public:
     virtual void DrawFrameCounter(float availableWidth) = 0;
     virtual void CutExtraKeyframes(int maxFrame) = 0;
     virtual std::vector<int> GetKeyframeNumbers() const = 0;
+    virtual bool AssignSettingsToPreviousKeyframe(bool onlyIfEdited = false) = 0;
 };
 
 template<typename TransformType>
@@ -98,6 +99,30 @@ protected:
     Settings GetInterpolatedSettings(int frameIndex) const
     { std::lock_guard lock(_trackMutex); return InterpolateSettings(_mSettings, frameIndex); }
 
+public:
+    bool AssignSettingsToPreviousKeyframe(bool onlyIfEdited = false) override
+    {
+        const int frame = _pHostWindow->GetPreviewedFrameNumber();
+        if (frame < 0)
+            return false;
+        const auto settings = GetCurrentSettings();
+        std::lock_guard lock(_trackMutex);
+        auto& track = ActiveSettings();
+        if (onlyIfEdited && settings == InterpolateSettings(track, frame))
+            return false;
+        if (frame == 0 && onlyIfEdited)
+        {
+            track[0] = settings;
+            return true;
+        }
+        const auto next = track.lower_bound(frame);
+        if (next == track.begin())
+            return false;
+        std::prev(next)->second = settings;
+        return true;
+    }
+
+protected:
     void DrawFrameCounter(float availableWidth) override
     {
         std::lock_guard lock(_trackMutex);
@@ -159,9 +184,7 @@ protected:
         ImGui::BeginDisabled(ActiveSettings().lower_bound(currentFrame) == ActiveSettings().begin());
         UI::Button("Assign settings to\nprev keyframe", { availableWidth, 0 }, [&]
         {
-            auto previous = ActiveSettings().lower_bound(currentFrame);
-            if (previous != ActiveSettings().begin())
-                std::prev(previous)->second = GetCurrentSettings();
+            AssignSettingsToPreviousKeyframe();
         }, "Assign current settings to the previous keyframe", _pHostWindow);
         ImGui::EndDisabled();
     }

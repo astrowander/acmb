@@ -5,6 +5,7 @@
 #include "../AGG/agg_trans_affine.h"
 #include "../Libs/parallel-hashmap/parallel_hashmap/phmap.h"
 
+#include <algorithm>
 #include <vector>
 #include <array>
 
@@ -17,6 +18,22 @@ constexpr uint32_t bruteForceSearchSize = 30;
 using StarPair = std::pair<Star, Star>;
 using IndexMap = parallel_flat_hash_map<size_t, size_t>;
 using MatchMap = parallel_flat_hash_map<PointD, PointD, PointDHasher>;
+inline bool HasThreeMatchingStars(const MatchMap& matches)
+{
+    std::array<PointD, 3> references;
+    auto end = references.begin();
+    for (const auto& match : matches)
+    {
+        if (std::find(references.begin(), end, match.second) == end)
+        {
+            *end++ = match.second;
+            if (end == references.end())
+                return true;
+        }
+    }
+    return false;
+}
+
 using BruteForceIndexMap = std::pair< std::array<uint8_t, bruteForceSearchSize>, uint8_t>;
 /// <summary>
 /// This class receives two vectors of stars and finds respective stars in them.

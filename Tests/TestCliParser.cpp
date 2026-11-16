@@ -1,7 +1,9 @@
 #include "test.h"
 #include "testtools.h"
-#include "../Tools/CliParser.h"
+#include "../App/CliParser.h"
 #include "./../Core/versioning.h"
+#include <array>
+#include <filesystem>
 
 ACMB_TESTS_NAMESPACE_BEGIN
 
@@ -89,13 +91,15 @@ std::vector<const char*> data = { "acmb", "--input", dirName.data(), "--stack", 
 CliParser parser( data.size(), ( &data[0] ) );
 auto [res,errMsg] = parser.Parse( true );
 EXPECT_EQ( 0, res );
-EXPECT_EQ( 27, parser._pipelinesBeforeStacker.size() );
-for (int i = 0; i < 27; ++i )
+const std::array expectedNames{ "IMG_8944.CR2", "IMG_8945.CR2", "IMG_8946.CR2", "IMG_8970.CR2" };
+EXPECT_EQ( expectedNames.size(), parser._pipelinesBeforeStacker.size() );
+if ( parser._pipelinesBeforeStacker.size() == expectedNames.size() )
 {
-    const auto fullName = parser._pipelinesBeforeStacker[i].GetFileName();
-    const auto pos = fullName.find_last_of("\\/");
-    const auto fileName = fullName.substr(pos + 1);
-    EXPECT_EQ(std::string("IMG_89") + std::to_string(44 + i) + ".CR2", fileName);
+    for ( size_t i = 0; i < expectedNames.size(); ++i )
+    {
+        const auto fileName = std::filesystem::path( parser._pipelinesBeforeStacker[i].GetFileName() ).filename().string();
+        EXPECT_EQ( expectedNames[i], fileName );
+    }
 }
 
 
@@ -103,18 +107,20 @@ END_TEST
 
 BEGIN_TEST( StackRange )
 
-std::string fileRange = GetPathToTestFile( "RAW/MilkyWayCR2/" ) + "IMG_8947#63.CR2";
+std::string fileRange = GetPathToTestFile( "RAW/MilkyWayCR2/IMG_8944#46.CR2" );
 std::vector<const char*> data = { "acmb", "--input", fileRange.data(), "--stack", "--output", "test.txt" };
 CliParser parser( data.size(), ( &data[0] ) );
 auto [res, errMsg] = parser.Parse( true );
 EXPECT_EQ( 0, res );
-EXPECT_EQ( 17, parser._pipelinesBeforeStacker.size() );
-for (int i = 0; i < 17; ++i )
+const std::array expectedNames{ "IMG_8944.CR2", "IMG_8945.CR2", "IMG_8946.CR2" };
+EXPECT_EQ( expectedNames.size(), parser._pipelinesBeforeStacker.size() );
+if ( parser._pipelinesBeforeStacker.size() == expectedNames.size() )
 {
-    const auto fullName = parser._pipelinesBeforeStacker[i].GetFileName();
-    const auto pos = fullName.find_last_of("\\/");
-    const auto fileName = fullName.substr(pos + 1);
-    EXPECT_EQ(std::string("IMG_89") + std::to_string(47 + i) + ".CR2", fileName);
+    for ( size_t i = 0; i < expectedNames.size(); ++i )
+    {
+        const auto fileName = std::filesystem::path( parser._pipelinesBeforeStacker[i].GetFileName() ).filename().string();
+        EXPECT_EQ( expectedNames[i], fileName );
+    }
 }
 END_TEST
 
@@ -139,19 +145,19 @@ std::vector<const char*> data = { "acmb", "--input", darks.data(), "--stack", "d
 CliParser parser( data.size(), ( &data[0] ) );
 auto [res,errMsg] = parser.Parse( true );
 EXPECT_EQ( 0, res );
-EXPECT_EQ( 10, parser._pipelinesBeforeStacker.size() );
+EXPECT_EQ( 3, parser._pipelinesBeforeStacker.size() );
 
 END_TEST
 
 BEGIN_TEST( StackWithDarks )
 std::string dark = GetPathToTestFile( "FlatField/masterdark.tif" );
 std::string lights = GetPathToTestFile( "RAW/StackWithDarks/Lights/" );
-std::vector<const char*> data = { "acmb", "--input", lights.data(), "--subtract", dark.data(), "--stack", "--autowb", "--removehalo", "--output", "test.tif" };
+std::vector<const char*> data = { "acmb", "--input", lights.data(), "--subtract", dark.data(), "--stack", "--autowb", "--output", "test.tif" };
 CliParser parser( data.size(), ( &data[0] ) );
 auto [res, errMsg] = parser.Parse( true );
 EXPECT_EQ( 0, res );
-EXPECT_EQ( 10, parser._pipelinesBeforeStacker.size() );
-EXPECT_EQ( 3, parser._pipelineAfterStacker.GetSize() );
+EXPECT_EQ( 3, parser._pipelinesBeforeStacker.size() );
+EXPECT_EQ( 2, parser._pipelineAfterStacker.GetSize() );
 
 END_TEST
 

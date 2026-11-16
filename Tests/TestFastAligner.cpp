@@ -127,7 +127,7 @@ pTargetBitmap.reset();
 FastAligner fastAligner(refStars[0]);
 fastAligner.Align(targetStars[0], 1.0);
 const auto& matches = fastAligner.GetMatches();
-EXPECT_EQ(17, matches.size());
+EXPECT_EQ(28, matches.size());
 
 
 END_TEST
@@ -148,7 +148,7 @@ pTargetBitmap.reset();
 FastAligner fastAligner(refStars[0]);
 fastAligner.Align(targetStars[0]);
 const auto& matches = fastAligner.GetMatches();
-EXPECT_EQ(15, matches.size());
+EXPECT_EQ(37, matches.size());
 
 
 END_TEST
@@ -169,7 +169,7 @@ pTargetBitmap.reset();
 FastAligner fastAligner(refStars[0]);
 fastAligner.Align(targetStars[0]);
 const auto& matches = fastAligner.GetMatches();
-EXPECT_EQ(134, matches.size());
+EXPECT_EQ(168, matches.size());
 
 END_TEST
 

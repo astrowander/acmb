@@ -32,7 +32,7 @@ BEGIN_SUITE(AdaptivePanels)
 
 BEGIN_TEST(PreferencesRoundTripOverwriteAndReset)
     TemporaryLayoutFile file;
-    gui::LayoutPreferences preferences{370.125f, 410.5f, 260.25f, true};
+    gui::LayoutPreferences preferences{370.125f, 410.5f, 260.25f, true, true};
     EXPECT_EQ(true, preferences.Save(file.path));
     gui::LayoutPreferences loaded;
     EXPECT_EQ(true, loaded.Load(file.path));
@@ -66,6 +66,7 @@ BEGIN_TEST(PreferencesRejectNonFiniteValuesAndClampLoadedSizes)
     TemporaryLayoutFile file;
     { std::ofstream out(file.path); out << "version 1\ntoolbox_width -10\ninspector_width 50000\npipeline_height 1\npipeline_collapsed 1\n"; }
     EXPECT_TRUE(preferences.Load(file.path));
+    EXPECT_FALSE(preferences.autoCommitBeforeProcessing);
     EXPECT_EQ(220.0f, preferences.toolboxWidth);
     EXPECT_EQ(800.0f, preferences.inspectorWidth);
     EXPECT_EQ(160.0f, preferences.pipelineHeight);

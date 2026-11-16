@@ -1,0 +1,18 @@
+{
+  "phases-m22-cold": {
+    "pixelwise_equal": true,
+    "different_channel_values": 0
+  },
+  "phases-m22-reuse": {
+    "pixelwise_equal": true,
+    "different_channel_values": 0
+  },
+  "phases-control-cold": {
+    "pixelwise_equal": true,
+    "different_channel_values": 0
+  },
+  "phases-control-reuse": {
+    "pixelwise_equal": true,
+    "different_channel_values": 0
+  }
+}

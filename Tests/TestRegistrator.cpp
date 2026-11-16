@@ -7,6 +7,73 @@ ACMB_TESTS_NAMESPACE_BEGIN
 
 BEGIN_SUITE(Registrator)
 
+BEGIN_TEST(RequiresSignificantStarShapedPeaks)
+    auto image = IBitmap::Create(120, 80, PixelFormat::Gray8);
+    for (int y = 0; y < 80; ++y)
+        for (int x = 0; x < 120; ++x)
+        {
+            const int noise = (3 * x + 7 * y) % 5 - 2;
+            const double brightDistance = (x - 65) * (x - 65) + (y - 40) * (y - 40);
+            const double faintDistance = (x - 80) * (x - 80) + (y - 40) * (y - 40);
+            const double diffuseDistance = (x - 24) * (x - 24) + (y - 25) * (y - 25);
+            const double signal = 22 + noise + 145 * std::exp(-brightDistance / 8)
+                + 6 * std::exp(-brightDistance / 288) + 24 * std::exp(-faintDistance / 4)
+                + 4 * std::exp(-diffuseDistance / 200);
+            image->SetChannel(x, y, 0, uint32_t(std::lround(signal)));
+        }
+
+    // These compact fluctuations pass the tile threshold and size limits.
+    for (int dy = -1; dy <= 1; ++dy)
+        for (int dx = -1; dx <= 1; ++dx)
+        {
+            image->SetChannel(24 + dx, 25 + dy, 0, 29);
+            image->SetChannel(65 + dx, 55 + dy, 0, 29);
+        }
+    for (int y = 52; y < 70; ++y)
+        for (int x = 100; x < 103; ++x)
+            image->SetChannel(x, y, 0, 100);
+
+    Registrator registrator(25, 3, 25);
+    registrator.Registrate(image);
+    const auto& stars = registrator.GetStars().at(0);
+    EXPECT_EQ(stars.size(), 2u);
+    EXPECT_TRUE(std::any_of(stars.begin(), stars.end(), [](const Star& star) {
+        return star.rect.IsPointInside(Point{65, 40});
+    }));
+    EXPECT_TRUE(std::any_of(stars.begin(), stars.end(), [](const Star& star) {
+        return star.rect.IsPointInside(Point{80, 40});
+    }));
+END_TEST
+
+BEGIN_TEST(OversizedRegionsAreConsumedAcrossTileBoundaries)
+    auto image = std::make_shared<Bitmap<PixelFormat::Gray8>>(1250, 40);
+    std::fill(image->GetData().begin(), image->GetData().end(), 20);
+    for (int y = 10; y < 15; ++y)
+    {
+        for (int x = 595; x < 605; ++x)
+            image->SetChannel(x, y, 0, 100);
+        for (int x = 1240; x < 1245; ++x)
+            image->SetChannel(x, y, 0, 100);
+    }
+    // Two lobes touch diagonally below their top edges. Visiting the second
+    // lobe from the first requires walking back up the image.
+    for (int y = 10; y < 15; ++y)
+        for (int x = 20; x < 25; ++x)
+            image->SetChannel(x, y, 0, 100);
+    for (int y = 11; y < 16; ++y)
+        for (int x = 26; x < 31; ++x)
+            image->SetChannel(x, y, 0, 100);
+    image->SetChannel(25, 15, 0, 100);
+
+    Registrator registrator(25, 5, 6);
+    registrator.Registrate(image);
+    const auto& stars = registrator.GetStars();
+    EXPECT_TRUE(stars.at(0).empty());
+    EXPECT_EQ(stars.at(1).size(), 1u);
+    if (stars.at(1).size() == 1)
+        EXPECT_EQ(stars.at(1).front().rect, (Rect{1240, 10, 5, 5}));
+END_TEST
+
 BEGIN_TEST(SelectedAreaLimitsThresholdAndStarPixels)
     auto image = std::make_shared<Bitmap<PixelFormat::Gray8>>(40, 40);
     std::fill(image->GetData().begin(), image->GetData().end(), 200);
@@ -35,10 +102,9 @@ auto pRegistrator = std::make_unique<Registrator>(10);
 pRegistrator->Registrate(IBitmap::Create(GetPathToTestFile("PPM/IMG_4030.ppm")));
 auto stars = pRegistrator->GetStars()[0];
 
-// Corrected left expansion preserves the full detected component width.
-EXPECT_EQ(296, stars.size());
+EXPECT_EQ(248, stars.size());
 EXPECT_EQ(1.0, stars[0].luminance);
-EXPECT_EQ(151, stars[0].pixelCount);
+EXPECT_EQ(153, stars[0].pixelCount);
 EXPECT_EQ((Rect{327, 229, 17, 20}), stars[0].rect);
 
 END_TEST
@@ -48,10 +114,10 @@ auto pRegistrator = std::make_unique<Registrator>(50);
 pRegistrator->Registrate(IBitmap::Create(GetPathToTestFile("PPM/IMG_8970.ppm")));
 auto stars = pRegistrator->GetStars()[0];
 
-EXPECT_EQ(824, stars.size());
-EXPECT_EQ(127, stars[2].pixelCount);
+EXPECT_EQ(159, stars.size());
+EXPECT_EQ(176, stars[2].pixelCount);
 EXPECT_NEAR(0.815386, stars[2].luminance, 0.01);
-EXPECT_EQ((Rect{254, 586, 17, 14}), stars[2].rect);
+EXPECT_EQ((Rect{78, 256, 20, 24}), stars[2].rect);
 END_TEST
 
 BEGIN_TEST(TestVertical)
@@ -59,10 +125,10 @@ auto pRegistrator = std::make_unique<Registrator>(40);
 pRegistrator->Registrate(IBitmap::Create(GetPathToTestFile("PPM/vertical.ppm")));
 auto stars = pRegistrator->GetStars()[0];
 
-EXPECT_EQ(949, stars.size());
-EXPECT_EQ(176, stars[1].pixelCount);
-EXPECT_NEAR(0.789142, stars[1].luminance, 0.01);
-EXPECT_EQ((Rect{47, 481, 20, 21}), stars[1].rect);
+EXPECT_EQ(288, stars.size());
+EXPECT_EQ(200, stars[1].pixelCount);
+EXPECT_NEAR(0.724652, stars[1].luminance, 0.01);
+EXPECT_EQ((Rect{45, 481, 22, 21}), stars[1].rect);
 END_TEST
 
 BEGIN_TEST(TestMultipleTiles)
@@ -77,7 +143,7 @@ for (auto& tileStars : stars)
 {
 	sum += tileStars.size();
 }
-EXPECT_EQ(22204, sum);
+EXPECT_EQ(16710, sum);
 END_TEST
 
 BEGIN_TEST(Test1x1Bitmap)
@@ -163,9 +229,8 @@ for (double angle : {0.0, 0.6, -0.6, 1.5707963267948966})
     Registrator detector(10, 3, 40);
     detector.Registrate(image);
     const auto& stars = detector.GetStars()[0];
-    // Detection can split an inclined component; measure the brightest detection.
-    EXPECT_TRUE(!stars.empty());
-    if (!stars.empty())
+    EXPECT_EQ(stars.size(), 1u);
+    if (stars.size() == 1)
     {
         const auto& star = stars.front();
         EXPECT_NEAR(40.35, star.center.x, 0.005);

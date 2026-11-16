@@ -11,7 +11,7 @@ ACMB_TESTS_NAMESPACE_BEGIN
 
 BEGIN_SUITE(Stacker)
 
-BEGIN_TEST(TestSimpleStackerTranslation)
+BEGIN_TEST(TestAlignedStackersSkipUnmatchedFrames)
 
     const auto makeFrame = []( int offset, uint32_t starValue )
     {
@@ -25,14 +25,18 @@ BEGIN_TEST(TestSimpleStackerTranslation)
     };
 
     auto reference = makeFrame( 0, 100 );
-    SimpleStacker stacker( *reference );
-    stacker.AddBitmap( reference );
-    stacker.AddBitmap( makeFrame( 8, 180 ) );
-
-    auto result = stacker.GetResult();
-    EXPECT_EQ( 140u, result->GetChannel( 12, 12, 0 ) );
-    EXPECT_EQ( 20u, result->GetChannel( 20, 12, 0 ) );
-    EXPECT_EQ( 20u, result->GetChannel( 63, 12, 0 ) );
+    auto unmatched = std::make_shared<Bitmap<PixelFormat::Gray8>>( 64, 64 );
+    std::fill( unmatched->GetData().begin(), unmatched->GetData().end(), 80 );
+    SimpleStacker simple( *reference );
+    Stacker light( *reference, StackMode::Light );
+    for ( auto* stacker : {static_cast<IStacker*>( &simple ), static_cast<IStacker*>( &light )} )
+    {
+        stacker->AddBitmaps( std::vector<IBitmapPtr>{reference, unmatched, makeFrame( 8, 180 )} );
+        auto result = stacker->GetResult();
+        EXPECT_EQ( 140u, result->GetChannel( 12, 12, 0 ) );
+        EXPECT_EQ( 20u, result->GetChannel( 20, 12, 0 ) );
+        EXPECT_EQ( 20u, result->GetChannel( 63, 12, 0 ) );
+    }
 
 END_TEST
 

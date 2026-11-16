@@ -1,0 +1,17 @@
+{
+  "parallel-m22-full.raw": {
+    "pixelwise_equal": true,
+    "different_channel_values": 0,
+    "max_abs_difference": 0
+  },
+  "parallel-m22-reuse.raw": {
+    "pixelwise_equal": true,
+    "different_channel_values": 0,
+    "max_abs_difference": 0
+  },
+  "parallel-m22-one-thread.raw": {
+    "pixelwise_equal": true,
+    "different_channel_values": 0,
+    "max_abs_difference": 0
+  }
+}

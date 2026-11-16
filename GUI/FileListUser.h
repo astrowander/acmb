@@ -26,6 +26,7 @@ class FileListUser
     std::string _workingDirectory = sLastUsedDirectory;
     std::vector<int> _frameIndicesStartsWith;
     std::vector<std::string> _fileNames;
+    std::atomic<bool> _reverseFileOrder = false;
     IBitmapPtr _pStackedFrames;
 
 protected:
@@ -33,6 +34,9 @@ protected:
     mutable int _lastDecodedFileIdx = -1;
 
 private:
+    int GetFileEndFrame(size_t fileIndex) const;
+    int GetOrderedFileStartFrame(size_t fileIndex, bool reverse) const;
+    size_t GetFileIndex(int frameIdx, bool reverse) const;
     void PrepareFrameForReading(int idx) const;
     void CacheDecoderParams(size_t fileIndex) const; // Caller holds _mutex.
     Expected<void, std::string> AddFile(const std::string& fileName);
@@ -63,9 +67,11 @@ protected:
     void Serialize(std::ostream& out) const;
     bool Deserialize(std::istream& in, int& remainingBytes);
     int GetSerializedStringSize() const;
+    void SerializeFileOrder(std::ostream& out) const;
+    void DeserializeFileOrder(std::istream& in, int& remainingBytes);
 
     IBitmapPtr GetBitmapOfStackedFrames();
-    virtual void OnFileListChanged();
+    virtual void OnFileListChanged(int selectedFrame);
 
     void CleanUp();
 };

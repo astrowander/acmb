@@ -9,6 +9,13 @@
 
 ACMB_NAMESPACE_BEGIN
 
+static void LogRejectedFrame(const Pipeline& pipeline)
+{
+    const auto fileName = pipeline.GetFileName();
+    Log("Skipping frame" + (fileName.empty() ? std::string{} : " " + fileName) +
+        ": fewer than three matching stars");
+}
+
 class AlignmentHelper
 {
     std::vector<std::shared_ptr<FastAligner>>& aligners_;
@@ -224,8 +231,11 @@ void SimpleStacker::AddBitmap( Pipeline pipeline )
     else
     {
         aligner_->Align( planarStars, true );
-        if ( aligner_->GetMatches().size() < 3 )
-            throw std::runtime_error( "Cannot align simple stack: fewer than three matching stars" );
+        if ( !HasThreeMatchingStars( aligner_->GetMatches() ) )
+        {
+            LogRejectedFrame( pipeline );
+            return;
+        }
 
         referenceToSource = aligner_->GetTransform();
         referenceToSource.invert();
@@ -275,12 +285,14 @@ BaseStacker::BaseStacker( const ImageParams& imageParams, StackMode stackMode )
     _gridHeight = _height / cGridPixelSize + ((_height % cGridPixelSize) ? 1 : 0);
 }
 
-void BaseStacker::CalculateAligningGrid( const std::vector<std::vector<Star>>& stars )
+bool BaseStacker::CalculateAligningGrid( const std::vector<std::vector<Star>>& stars )
 {
     _matches.clear();
     AlignmentHelper::Run( _aligners, stars, _matches, _width, _height );
 
     Log( std::to_string( _matches.size() ) + " matching stars" );
+    if ( !HasThreeMatchingStars( _matches ) )
+        return false;
 
     std::vector<double> coords;
     for ( auto& match : _matches )
@@ -318,6 +330,7 @@ void BaseStacker::CalculateAligningGrid( const std::vector<std::vector<Star>>& s
             }
         }
     }
+    return true;
 }
 
 /*std::shared_ptr<IBitmap> BaseStacker::Stack()
@@ -390,7 +403,11 @@ void BaseStacker::AddBitmap(Pipeline pipeline)
         return;
     }
 
-    CalculateAligningGrid( stars );
+    if ( !CalculateAligningGrid( stars ) )
+    {
+        LogRejectedFrame( pipeline );
+        return;
+    }
     Log( pipeline.GetFileName() + " grid is calculated" );
     CallAddBitmapWithAlignmentHelper( pBitmap );
     Log( pipeline.GetFileName() + " is stacked" );

@@ -1,0 +1,26 @@
+{
+  "cpu": "12th Gen Intel Core i9-12900F",
+  "physical_cores": 16,
+  "logical_processors": 24,
+  "physical_memory_bytes": 68540231680,
+  "os": "Windows 11 Pro 10.0.26200",
+  "compiler": "MSVC 14.44.35207 (Visual Studio 2022)",
+  "settings": {
+    "iterations": 8,
+    "intensity": 1.0,
+    "threshold_percents": 10,
+    "min_star_size": 5,
+    "max_star_size": 40,
+    "background": [
+      1000,
+      1000,
+      1000
+    ]
+  },
+  "protocol": "One warm-up then three measured ApplyTransform calls per process; input creation/loading excluded. Preparation is rebuilt each run.",
+  "source_sha256": {
+    "Transforms\\DeconvTransform.cpp": "3d4817665a8404a9297e5900b91b763d2ac4a71318841ce8aa42f6fe7d586c1d",
+    "Transforms\\DeconvPSF.h": "ed36dd36370b4f68075271e960bb46451885e7b4bf11caf18e15227c29e4d573",
+    "Registrator\\registrator.h": "25a7ada6a29df0c0dbc8699b3c192cca24650080b5839c809631b48f78e0e6eb"
+  }
+}

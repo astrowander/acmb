@@ -46,7 +46,8 @@ public:
 
     virtual void ResetTasks() override;
 
-    virtual void OnFileListChanged() override;
+    void OnFileListChanged();
+    void OnFileListChanged(int selectedFrame) override;
 
     std::string GetTaskName( size_t taskNumber ) const override;
 

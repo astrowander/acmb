@@ -163,9 +163,11 @@ BEGIN_TEST(AlignedSkyAndStationaryGroundUseIndependentCoordinates)
             second->SetChannel(star.first+dx+4,star.second+dy+2,0,50000);
         }
         first->SetChannel(30,90,0,2000);second->SetChannel(30,90,0,8000);
+        auto unmatched=IBitmap::Create(128,128,PixelFormat::Gray16);
+        unmatched->SetChannel(30,90,0,50000);
         auto mask=gui::RasterizeSkyGroundMask({},128,128,128);
-        std::vector<gui::PipelineFrame> frames{{first,mask},{second,mask}};
-        auto result=gui::StackRegionalFrames(2,[&](size_t i){return frames[i];},
+        std::vector<gui::PipelineFrame> frames{{first,mask},{unmatched,mask},{second,mask}};
+        auto result=gui::StackRegionalFrames(frames.size(),[&](size_t i){return frames[i];},
             {mode,25},{StackMode::LightNoAlign,25});
         EXPECT_NEAR(result.bitmap->GetChannel(15,15,0),50000,2);
         EXPECT_EQ(result.bitmap->GetChannel(30,90,0),5000);

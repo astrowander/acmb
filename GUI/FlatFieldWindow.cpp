@@ -34,6 +34,7 @@ void FlatFieldWindow::Serialize(std::ostream& out) const
     PipelineElementWindow::Serialize(out);
     FileListUser::Serialize(out);
     gui::Serialize(_intensity, out);
+    SerializeFileOrder(out);
 }
 
 bool FlatFieldWindow::Deserialize(std::istream& in)
@@ -41,12 +42,13 @@ bool FlatFieldWindow::Deserialize(std::istream& in)
     PipelineElementWindow::Deserialize(in);
     FileListUser::Deserialize(in, _remainingBytes);
     _intensity = gui::Deserialize<float>(in, _remainingBytes);
+    DeserializeFileOrder(in, _remainingBytes);
     return true;
 }
 
 int FlatFieldWindow::GetSerializedStringSize() const
 {
-    return PipelineElementWindow::GetSerializedStringSize() + gui::GetSerializedStringSize( _intensity ) + FileListUser::GetSerializedStringSize();
+    return PipelineElementWindow::GetSerializedStringSize() + gui::GetSerializedStringSize( _intensity ) + FileListUser::GetSerializedStringSize() + sizeof(uint8_t);
 }
 
 Expected<PipelineFrame, std::string> FlatFieldWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled)
