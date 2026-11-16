@@ -387,6 +387,7 @@ std::string PipelineElementWindow::GeneratePreviewBitmapAsync(bool forNextElemen
                 return std::string("Preview generation cancelled");
 
             auto result = std::make_shared<PreviewData>();
+            result->cameraSettings = pPreviewOrErr->bitmap->GetCameraSettings();
             result->grayscale = GetColorSpace(pResizedPreview->GetPixelFormat()) == ColorSpace::Gray;
             result->displayBitmap = Converter::Convert(pResizedPreview, PixelFormat::RGBA32);
             if (!reportProgress(0.9f))

@@ -40,6 +40,7 @@ struct PreviewData
     IBitmapPtr displayBitmap; // RGBA32, ready for GPU upload.
     std::array<std::array<float, 256>, 3> histogram{};
     bool grayscale = false;
+    std::shared_ptr<const CameraSettings> cameraSettings;
 };
 
 class PipelineElementWindow : public Window

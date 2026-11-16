@@ -126,8 +126,7 @@ void RawDecoder::Attach()
 	_width = _pLibRaw->imgdata.sizes.iwidth;
 	_height = _pLibRaw->imgdata.sizes.iheight;
 
-	if ( !_pCameraSettings )
-		_pCameraSettings = std::make_shared<CameraSettings>();
+	_pCameraSettings = std::make_shared<CameraSettings>();
 
 	_pCameraSettings->timestamp = _pLibRaw->imgdata.other.timestamp;
 	_pCameraSettings->sensorSizeMm = sensorSizes[_pLibRaw->imgdata.lens.makernotes.CameraFormat];
@@ -135,11 +134,18 @@ void RawDecoder::Attach()
 	_pCameraSettings->focalLength = _pLibRaw->imgdata.other.focal_len;
 	_pCameraSettings->radiansPerPixel = 2 * atan( _pCameraSettings->sensorSizeMm.height / ( 2 * _pCameraSettings->focalLength ) ) / _height;
 	_pCameraSettings->aperture = _pLibRaw->imgdata.other.aperture;
+	_pCameraSettings->exposureSeconds = _pLibRaw->imgdata.other.shutter;
+	_pCameraSettings->iso = _pLibRaw->imgdata.other.iso_speed;
+	_pCameraSettings->recordedLensName = _pLibRaw->imgdata.lens.Lens;
 
 	_pCameraSettings->cameraMakerName = _pLibRaw->imgdata.idata.make;
 	_pCameraSettings->cameraModelName = _pCameraSettings->cameraMakerName;
-	_pCameraSettings->cameraModelName.push_back( ' ' );
-	_pCameraSettings->cameraModelName.append( _pLibRaw->imgdata.idata.model );
+	if ( _pLibRaw->imgdata.idata.model[0] )
+	{
+		if ( !_pCameraSettings->cameraModelName.empty() )
+			_pCameraSettings->cameraModelName.push_back( ' ' );
+		_pCameraSettings->cameraModelName.append( _pLibRaw->imgdata.idata.model );
+	}
 
 	_pCameraSettings->maxChannel = _pLibRaw->imgdata.color.maximum;
 	for ( int i = 0; i < 4; ++i )

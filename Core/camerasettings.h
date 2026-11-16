@@ -28,6 +28,10 @@ struct CameraSettings
 	char observer[40] = {};
 	char instrument[40] = {};
 	char telescope[40] = {};
+
+	double exposureSeconds = 0.0;
+	double iso = 0.0;
+	std::string recordedLensName;
 };
 
 ACMB_NAMESPACE_END

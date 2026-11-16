@@ -7,11 +7,13 @@
 #include "ImGuiHelpers.h"
 #include "TopToolbar.h"
 #include "ToolLibrary.h"
+#include "./../Core/camerasettings.h"
 #include "./../Transforms/ResizeTransform.h"
 #include "./../Transforms/converter.h"
 #include "AdaptivePanels.h"
 #include "StepPresentation.h"
 #include <cstdlib>
+#include <cmath>
 #include "./../Tools/SystemTools.h"
 #include "./../Cuda/CudaInfo.h"
 #include <fstream>
@@ -189,6 +191,7 @@ void MainWindow::PublishProcessedFrame(const IBitmapPtr& bitmap)
     auto resized = ResizeTransform::Resize(bitmap,
         ResizeTransform::GetSizeWithPreservedRatio(source, {1280, 720}));
     auto preview = std::make_shared<PreviewData>();
+    preview->cameraSettings = bitmap->GetCameraSettings();
     preview->grayscale = GetColorSpace(bitmap->GetPixelFormat()) == ColorSpace::Gray;
     preview->displayBitmap = Converter::Convert(resized, PixelFormat::RGBA32);
     const auto& display = preview->displayBitmap;
@@ -490,12 +493,21 @@ void MainWindow::DrawInspectorContent()
         ImGui::TextWrapped("Select a pipeline step to edit its settings.");
         return;
     }
+    const auto preview = _displayedProcessedFrame ? _displayedProcessedFrame : element->GetPreviewData();
+    const auto camera = preview ? preview->cameraSettings.get() : nullptr;
+    const auto validNumber = [](double value) { return value > 0 && std::isfinite(value); };
+    const float lineHeight = ImGui::GetTextLineHeightWithSpacing();
     const float availableHeight = ImGui::GetContentRegionAvail().y;
-    const float baseFooterHeight = 2 * ImGui::GetTextLineHeightWithSpacing() + ImGui::GetFrameHeight() +
+    const float baseFooterHeight = 2 * lineHeight + ImGui::GetFrameHeight() +
         3 * ImGui::GetStyle().ItemSpacing.y + 2 * ImGui::GetStyle().WindowPadding.y + 1;
-    const float footerHeight = _histogramExpanded
-        ? std::max(baseFooterHeight, std::min(baseFooterHeight + 150 * GetPanelLayout().scale, availableHeight * 0.5f))
-        : baseFooterHeight;
+    const auto lensName = camera && !camera->recordedLensName.empty() ? camera->recordedLensName
+        : camera ? camera->lensModelName : std::string{};
+    const int metadataRows = camera ? int(validNumber(camera->focalLength)) + int(validNumber(camera->aperture)) +
+        int(validNumber(camera->exposureSeconds)) + int(validNumber(camera->iso)) +
+        int(!camera->cameraModelName.empty()) + int(!lensName.empty()) : 0;
+    const float desiredFooterHeight = baseFooterHeight + metadataRows * lineHeight +
+        (_histogramExpanded ? 150 * GetPanelLayout().scale : 0);
+    const float footerHeight = std::min(desiredFooterHeight, std::max(baseFooterHeight, availableHeight * 0.5f));
     const float settingsHeight = std::max(1.0f, availableHeight - footerHeight - ImGui::GetStyle().ItemSpacing.y);
     if (ImGui::BeginChild("##InspectorSettings", {0, settingsHeight}, ImGuiChildFlags_None,
         ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
@@ -515,6 +527,21 @@ void MainWindow::DrawInspectorContent()
         {
             ImGui::TextDisabled("Size: unavailable");
             ImGui::TextDisabled("Pixel format: unavailable");
+        }
+        if (camera)
+        {
+            if (validNumber(camera->focalLength))
+                ImGui::Text("Focal length: %.4g mm", camera->focalLength);
+            if (validNumber(camera->aperture))
+                ImGui::Text("Aperture: f/%.3g", camera->aperture);
+            if (validNumber(camera->exposureSeconds))
+                ImGui::Text("Exposure: %.4g s", camera->exposureSeconds);
+            if (validNumber(camera->iso))
+                ImGui::Text("ISO: %.0f", camera->iso);
+            if (!camera->cameraModelName.empty())
+                ImGui::TextWrapped("Camera: %s", camera->cameraModelName.c_str());
+            if (!lensName.empty())
+                ImGui::TextWrapped("Lens: %s", lensName.c_str());
         }
         ImGui::SetNextItemOpen(_histogramExpanded, ImGuiCond_Always);
         _histogramExpanded = ImGui::CollapsingHeader("Preview Histogram");
