@@ -1040,10 +1040,16 @@ void MainWindow::DrawDialog()
     {
         const bool hasPreviewInput = pElement && (_processedFrameTexture || pElement->GetPreviewedFrameNumber() >= 0);
         Expected<std::shared_ptr<Texture>, std::string> textureOpt = _processedFrameTexture;
+        bool previewPending = false;
         if (hasPreviewInput && !_processedFrameTexture)
+        {
             textureOpt = pElement->GetPreviewTexture();
+            const auto preview = pElement->GetPreviewData();
+            previewPending = textureOpt.has_value() && (!preview || preview != pElement->GetDisplayedPreviewData());
+        }
 
-        if (hasPreviewInput && textureOpt && *textureOpt && (*textureOpt)->GetTexture())
+        const bool hasPreviewTexture = hasPreviewInput && textureOpt && *textureOpt && (*textureOpt)->GetTexture();
+        if (hasPreviewTexture)
         {
             auto pTexture = textureOpt.value();
 
@@ -1073,10 +1079,20 @@ void MainWindow::DrawDialog()
                     pElement->DrawOnPreviewImage(drawList, screenTopLeft, {fitted.width, fitted.height});
             }
         }
-        else if (!hasPreviewInput || !textureOpt)
+        if (!hasPreviewInput || !textureOpt || previewPending)
         {
-            const char* message = hasPreviewInput ? textureOpt.error().c_str() : "Preview will be displayed here";
-            const ImU32 color = hasPreviewInput ? IM_COL32(255, 90, 90, 255) : ImGui::GetColorU32(ImGuiCol_TextDisabled);
+            const char* message = "Preview will be displayed here";
+            ImU32 color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+            if (!textureOpt)
+            {
+                message = textureOpt.error().c_str();
+                color = IM_COL32(255, 90, 90, 255);
+            }
+            else if (previewPending)
+            {
+                message = "Generating preview…";
+                color = ImGui::GetColorU32(ImGuiCol_Text);
+            }
             const ImVec2 topLeft{origin.x + imageRegionAvail.x, origin.y + imageRegionAvail.y};
             const ImVec2 bottomRight{topLeft.x + imageRegionAvail.width, topLeft.y + imageRegionAvail.height};
             const float wrapWidth = std::max(1.0f, imageRegionAvail.width - 2 * ImGui::GetStyle().WindowPadding.x);
@@ -1085,6 +1101,13 @@ void MainWindow::DrawDialog()
                 topLeft.x + std::max(0.0f, (imageRegionAvail.width - textSize.x) * 0.5f),
                 topLeft.y + std::max(0.0f, (imageRegionAvail.height - textSize.y) * 0.5f)};
             drawList->PushClipRect(topLeft, bottomRight, true);
+            if (previewPending && hasPreviewTexture)
+            {
+                const auto padding = ImGui::GetStyle().FramePadding;
+                drawList->AddRectFilled({textPos.x - padding.x, textPos.y - padding.y},
+                    {textPos.x + textSize.x + padding.x, textPos.y + textSize.y + padding.y},
+                    ImGui::GetColorU32(ImGuiCol_WindowBg), ImGui::GetStyle().FrameRounding);
+            }
             drawList->AddText(ImGui::GetFont(), ImGui::GetFontSize(), textPos, color, message, nullptr, wrapWidth);
             drawList->PopClipRect();
         }
