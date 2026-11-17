@@ -255,7 +255,13 @@ std::vector<Pipeline> ImageDecoder::GetPipelinesFromMask( std::string mask, Pixe
 
 const std::unordered_set<std::string>& ImageDecoder::GetAllExtensions()
 {
-    return _allExtensions;
+    return AllExtensions();
+}
+
+std::unordered_set<std::string>& ImageDecoder::AllExtensions()
+{
+    static std::unordered_set<std::string> extensions;
+    return extensions;
 }
 
 std::string ImageDecoder::GetFilters()
@@ -288,7 +294,7 @@ IBitmapPtr ImageDecoder::ToOutputFormat( IBitmapPtr pSrcBitmap )
 
 bool ImageDecoder::AddCommonExtensions( const std::unordered_set<std::string>& extensions )
 {
-    _allExtensions.insert( std::begin( extensions ), std::end( extensions ) );
+    AllExtensions().insert( std::begin( extensions ), std::end( extensions ) );
     return true;
 }
 

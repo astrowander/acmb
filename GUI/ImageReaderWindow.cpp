@@ -55,7 +55,7 @@ Expected<PipelineFrame, std::string> ImageReaderWindow::GeneratePreviewFrame(boo
     return unexpected( resOrErr.error() );
 }
 
-Expected<PipelineFrame, std::string> ImageReaderWindow::RunTask( size_t i )
+Expected<PipelineFrame, std::string> ImageReaderWindow::RunTask(size_t i, const TaskContext&)
 {
     try
     {

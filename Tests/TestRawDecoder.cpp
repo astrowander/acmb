@@ -177,6 +177,7 @@ const auto pPreview = pDecoder->ReadPreview( { 1280, 720 } );
 EXPECT_EQ( PixelFormat::RGB48, pPreview->GetPixelFormat() );
 EXPECT_EQ( 1078, pPreview->GetWidth() );
 EXPECT_EQ( 720, pPreview->GetHeight() );
+EXPECT_TRUE( bool( pPreview->GetCameraSettings() ) );
 EXPECT_TRUE( BitmapsAreEqual( GetPathToPattern( "RawDecoder/IMG_8944_preview.ppm" ), pPreview ) );
 END_TEST
 

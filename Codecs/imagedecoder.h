@@ -29,8 +29,6 @@ protected:
     std::shared_ptr<std::istream> _pStream;    
     virtual std::unique_ptr<std::istringstream> ReadLine();
 
-    inline static std::unordered_set<std::string> _allExtensions;
-    
     PixelFormat _decodedFormat = PixelFormat::Unspecified;
 
     ImageDecoder( PixelFormat outputFormat );
@@ -81,6 +79,9 @@ protected:
     static bool AddCommonExtensions( const std::unordered_set<std::string>& extensions );
     
     std::shared_ptr<IBitmap> ToOutputFormat( std::shared_ptr<IBitmap> pSrcBitmap );
+
+private:
+    static std::unordered_set<std::string>& AllExtensions();
 };
 
 #define ADD_EXTENSIONS inline static bool handle = AddCommonExtensions(GetExtensions());

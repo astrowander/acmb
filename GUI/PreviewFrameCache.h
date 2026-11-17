@@ -13,6 +13,7 @@ struct PreviewCacheKey
 {
     int frame, width, height;
     bool forNextElement, fullSize;
+    bool native = false;
     bool operator==(const PreviewCacheKey&) const = default;
 };
 

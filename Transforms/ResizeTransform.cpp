@@ -73,6 +73,7 @@ public:
         auto pSrcBitmap = std::static_pointer_cast< Bitmap<pixelFormat> >( _pSrcBitmap );
 
         _pDstBitmap = IBitmap::Create( _dstSize.width, _dstSize.height, pixelFormat );
+        _pDstBitmap->SetCameraSettings( pSrcBitmap->GetCameraSettings() );
         auto pDstBitmap = std::static_pointer_cast< Bitmap<pixelFormat> >( _pDstBitmap );
 
         avir::CImageResizer<> resizer( BitsPerChannel( pixelFormat ) );

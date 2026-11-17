@@ -196,6 +196,17 @@ int ImageWriterWindow::GetSerializedStringSize() const
         + gui::GetSerializedStringSize( _quality );
 }
 
+Expected<PipelineFrame, std::string> ImageWriterWindow::RunTask(size_t i, const TaskContext& context)
+{
+    if (context.reportProgress)
+        return PipelineElementWindow::RunTask(i, context);
+
+    auto input = GetInput();
+    if (!input)
+        return unexpected("No primary input connected");
+    return context.Evaluate(*input, i);
+}
+
 IBitmapPtr ImageWriterWindow::ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t taskNumber )
 {
     const auto previewSource = pSource;

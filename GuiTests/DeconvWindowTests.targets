@@ -8,6 +8,7 @@
     <ClCompile Remove="main.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)main.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TestDeconvWindow.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)TestFlatFieldWindow.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Tests\TestRunner.cpp" />
     <ResourceCompile Remove="@(ResourceCompile)" />
   </ItemGroup>

@@ -316,15 +316,18 @@ clicked across small sizes and font scales. `MainWindowPanels` covers exact
 mode thresholds, preview fitting, and the size/scale matrix. Native rendering and real processing still require the
 full-application completion checks above.
 
-## Deconvolution window integration tests (Windows)
+## Processing window integration tests (Windows)
 
-These tests link the actual GUI tools and exercise native-resolution preview requests,
-preview/export equivalence, masks, metadata, cancellation, global settings, circular target width, and legacy save/load.
+These tests link the actual GUI tools. The flat-field suite compares Bayer and RGB previews
+with export processing, including master-flat changes, resizing, and RGB normalization.
+The deconvolution suite covers native-resolution previews, preview/export equivalence,
+masks, metadata, cancellation, global settings, circular target width, and legacy save/load.
 Build the core library first, then from the repository root in PowerShell:
 
 ```powershell
 $deconvTests = (Resolve-Path GuiTests/DeconvWindowTests.targets).Path
-msbuild GUI/acmb-gui.vcxproj /p:Configuration=Debug /p:Platform=x64 /p:BuildProjectReferences=false /p:ForceImportAfterCppTargets="$deconvTests"
+$coreLibrary = (Resolve-Path x64/Debug/acmb-lib.lib).Path
+msbuild GUI/acmb-gui.vcxproj /p:Configuration=Debug /p:Platform=x64 /p:BuildProjectReferences=false /p:ForceImportAfterCppTargets="$deconvTests" /p:CoreLibraryDependencies="$coreLibrary"
 GUI/x64/Debug/acmb-deconv-window-tests.exe
 ```
 

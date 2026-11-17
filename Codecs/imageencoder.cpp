@@ -82,7 +82,13 @@ std::shared_ptr<ImageEncoder> ImageEncoder::Create(const std::string &fileName)
 
 const std::set<std::string>& ImageEncoder::GetAllExtensions()
 {
-    return _allExtensions;
+    return AllExtensions();
+}
+
+std::set<std::string>& ImageEncoder::AllExtensions()
+{
+    static std::set<std::string> extensions;
+    return extensions;
 }
 
 IBitmapPtr ImageEncoder::ProcessBitmap( IBitmapPtr pBitmap )
@@ -93,7 +99,7 @@ IBitmapPtr ImageEncoder::ProcessBitmap( IBitmapPtr pBitmap )
 
 bool ImageEncoder::AddCommonExtensions( const std::set<std::string>& extensions )
 {
-    _allExtensions.insert( std::begin( extensions ), std::end( extensions ) );
+    AllExtensions().insert( std::begin( extensions ), std::end( extensions ) );
     return true;
 }
 

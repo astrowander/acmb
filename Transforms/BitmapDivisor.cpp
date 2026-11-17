@@ -2,12 +2,10 @@
 #include "HistogramBuilder.h"
 #include <tbb/blocked_range.h>
 #include <tbb/parallel_for.h>
-#include "../Libs/parallel-hashmap/parallel_hashmap/phmap.h"
-
 #include <algorithm>
 #include <array>
-
-using phmap::parallel_flat_hash_map;
+#include <map>
+#include <mutex>
 
 ACMB_NAMESPACE_BEGIN
 
@@ -16,7 +14,27 @@ class BitmapDivisor_ final : public BitmapDivisor
 {
     using ChannelType = typename PixelFormatTraits<pixelFormat>::ChannelType;    
 
-    inline static parallel_flat_hash_map<IBitmapPtr, std::array<float, 4>> _cachedPivots = {};
+    using Percentiles = std::array<float, PixelFormatTraits<pixelFormat>::channelCount>;
+    inline static std::mutex _percentileMutex;
+    inline static std::map<std::weak_ptr<IBitmap>, Percentiles, std::owner_less<>> _cachedPercentiles;
+
+    static Percentiles GetFlatPercentiles(const IBitmapPtr& flat)
+    {
+        {
+            std::lock_guard lock(_percentileMutex);
+            if (const auto found = _cachedPercentiles.find(flat); found != _cachedPercentiles.end())
+                return found->second;
+            std::erase_if(_cachedPercentiles, [](const auto& entry) { return entry.first.expired(); });
+        }
+        auto histogram = HistogramBuilder::Create(flat);
+        histogram->BuildHistogram();
+        Percentiles percentiles{};
+        for (uint32_t ch = 0; ch < percentiles.size(); ++ch)
+            percentiles[ch] = histogram->GetChannelStatistics(ch).topPercentile;
+        std::lock_guard lock(_percentileMutex);
+        _cachedPercentiles.emplace(flat, percentiles);
+        return percentiles;
+    }
 
 public:
 
@@ -36,23 +54,15 @@ public:
         const float divisorBlackLevel = pDivisor->GetCameraSettings() ? pDivisor->GetCameraSettings()->blackLevel : 0;
         
         constexpr ColorSpace colorSpace = GetColorSpace( pixelFormat );
-        std::array<float, 4> pivots = {};
+        const auto percentiles = GetFlatPercentiles(pDivisor);
         if constexpr ( colorSpace == ColorSpace::Gray || colorSpace == ColorSpace::Bayer )
         {            
-            if ( _cachedPivots.contains( pDivisor ) )
-            {
-                pivots = _cachedPivots[pDivisor];
-            }
-            else
-            {
-                auto pHistogramBuilder = HistogramBuilder::Create( pDivisor );
-                pHistogramBuilder->BuildHistogram();
-                pivots[0] = divisorBlackLevel + (pHistogramBuilder->GetChannelStatistics( 0 ).topPercentile - divisorBlackLevel) / (pDivisor->GetCameraSettings() ? pDivisor->GetCameraSettings()->channelPremultipiers[0] : 1.0f);
-                pivots[1] = divisorBlackLevel + (pHistogramBuilder->GetChannelStatistics( 0 ).topPercentile - divisorBlackLevel) / (pDivisor->GetCameraSettings() ? pDivisor->GetCameraSettings()->channelPremultipiers[1] : 1.0f);
-                pivots[2] = divisorBlackLevel + (pHistogramBuilder->GetChannelStatistics( 0 ).topPercentile - divisorBlackLevel) / (pDivisor->GetCameraSettings() ? pDivisor->GetCameraSettings()->channelPremultipiers[1] : 1.0f);
-                pivots[3] = divisorBlackLevel + (pHistogramBuilder->GetChannelStatistics( 0 ).topPercentile - divisorBlackLevel) / (pDivisor->GetCameraSettings() ? pDivisor->GetCameraSettings()->channelPremultipiers[2] : 1.0f);
-                _cachedPivots[pDivisor] = pivots;
-            }
+            const auto camera = pDivisor->GetCameraSettings();
+            const std::array<int, 4> channels{0, 1, 1, 2};
+            std::array<float, 4> pivots{};
+            for (size_t pos = 0; pos < pivots.size(); ++pos)
+                pivots[pos] = divisorBlackLevel + (percentiles[0] - divisorBlackLevel) /
+                    (camera ? camera->channelPremultipiers[channels[pos]] : 1.0f);
 
             const float maxChannel = pSrcBitmap->GetCameraSettings() ? float( pSrcBitmap->GetCameraSettings()->maxChannel ) : float( PixelFormatTraits<pixelFormat>::channelMax );
 
@@ -79,20 +89,11 @@ public:
         }
         else if ( colorSpace == ColorSpace::RGB )
         {
-            if ( _cachedPivots.contains( pDivisor ) )
-            {
-                pivots = _cachedPivots[pDivisor];
-            }
-            else
-            {
-                auto pHistogramBuilder = HistogramBuilder::Create( pDivisor );
-                pHistogramBuilder->BuildHistogram();
-                pivots[0] = srcBlackLevel + (pHistogramBuilder->GetChannelStatistics( 0 ).topPercentile - srcBlackLevel) / (pSrcBitmap->GetCameraSettings() ? pSrcBitmap->GetCameraSettings()->channelPremultipiers[0] : 1.0f);
-                pivots[1] = srcBlackLevel + (pHistogramBuilder->GetChannelStatistics( 1 ).topPercentile - srcBlackLevel) / (pSrcBitmap->GetCameraSettings() ? pSrcBitmap->GetCameraSettings()->channelPremultipiers[1] : 1.0f);
-                pivots[2] = srcBlackLevel + (pHistogramBuilder->GetChannelStatistics( 2 ).topPercentile - srcBlackLevel) / (pSrcBitmap->GetCameraSettings() ? pSrcBitmap->GetCameraSettings()->channelPremultipiers[2] : 1.0f);
-                //pivots[3] = srcBlackLevel + (pHistogramBuilder->GetChannelStatistics( 0 ).centils[99] - srcBlackLevel) / (pSrcBitmap->GetCameraSettings() ? pSrcBitmap->GetCameraSettings()->channelPremultipiers[2] : 1.0f);
-                _cachedPivots[pDivisor] = pivots;
-            }
+            const auto camera = pSrcBitmap->GetCameraSettings();
+            Percentiles pivots{};
+            for (size_t ch = 0; ch < pivots.size(); ++ch)
+                pivots[ch] = srcBlackLevel + (percentiles[ch] - srcBlackLevel) /
+                    (camera ? camera->channelPremultipiers[ch] : 1.0f);
 
             const float maxChannel = pSrcBitmap->GetCameraSettings() ? float( pSrcBitmap->GetCameraSettings()->maxChannel ) : float( PixelFormatTraits<pixelFormat>::channelMax );
             oneapi::tbb::parallel_for( oneapi::tbb::blocked_range<int>( 0, _pSrcBitmap->GetHeight() ), [&] ( const oneapi::tbb::blocked_range<int>& range )

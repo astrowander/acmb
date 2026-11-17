@@ -201,8 +201,10 @@ MainWindow::MainWindow( const ImVec2& pos, const ImVec2& size, const FontRegistr
 
 void MainWindow::PublishProcessedFrame(const IBitmapPtr& bitmap)
 {
+    auto displaySource = bitmap->GetPixelFormat() == PixelFormat::Bayer16
+        ? Converter::Convert(bitmap, PixelFormat::RGB48) : bitmap;
     const Size source{int(bitmap->GetWidth()), int(bitmap->GetHeight())};
-    auto resized = ResizeTransform::Resize(bitmap,
+    auto resized = ResizeTransform::Resize(displaySource,
         ResizeTransform::GetSizeWithPreservedRatio(source, {1280, 720}));
     auto preview = std::make_shared<PreviewData>();
     preview->cameraSettings = bitmap->GetCameraSettings();

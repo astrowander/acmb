@@ -6,11 +6,12 @@ ACMB_GUI_NAMESPACE_BEGIN
 class FlatFieldWindow : public PipelineElementWindow, public FileListUser
 {
     void DrawElementAuxiliaryUi() override { FileListUser::DrawDialogs(); }
-    float _intensity = 100.0f;
+    std::atomic<float> _intensity{100.0f};
     virtual IBitmapPtr ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t taskNumber ) override;
     virtual Expected<PipelineFrame, std::string> GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) override;
 
     virtual void OnSelectedFrameChanged(int idx) override {}
+    void OnFileListChanged(int selectedFrame) override;
 
     virtual std::string GetWindowName() const override;
     virtual std::string GetFileFilters() const;

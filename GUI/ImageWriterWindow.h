@@ -23,6 +23,7 @@ class ImageWriterWindow : public PipelineElementWindow
 
     std::shared_ptr<VideoEncoder> _pEncoder;
 
+    Expected<PipelineFrame, std::string> RunTask(size_t i, const TaskContext& context) override;
     virtual IBitmapPtr ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t taskNumber ) override;
     virtual Expected<PipelineFrame, std::string> GeneratePreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled ) override;
 public:

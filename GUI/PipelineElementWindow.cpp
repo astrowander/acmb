@@ -32,11 +32,32 @@ Expected<PipelineFrame, std::string> PipelineElementWindow::GetCachedPreviewFram
     const auto region = fullSize ? RectF{} : MainWindow::GetInstance().GetImageRegionAvail();
     const PreviewCacheKey key{GetPreviewedFrameNumber(), int(region.width), int(region.height),
         forNextElement, fullSize};
+    return GetOrCreatePreviewFrame(generation, key, isCanceled, [&] {
+        return GeneratePreviewFrame(forNextElement, fullSize, isCanceled);
+    });
+}
+
+Expected<PipelineFrame, std::string> PipelineElementWindow::GetNativePreviewFrame(
+    int taskNumber, std::function<bool()> isCanceled)
+{
+    if (taskNumber < 0)
+        return unexpected("No frame selected");
+    const TaskContext context{false, std::move(isCanceled)};
+    return GetOrCreatePreviewFrame(_cacheGeneration.load(), {taskNumber, 0, 0, true, true, true},
+        context.isCanceled, [&] {
+        return context.Evaluate(*this, size_t(taskNumber));
+    });
+}
+
+Expected<PipelineFrame, std::string> PipelineElementWindow::GetOrCreatePreviewFrame(
+    const std::shared_ptr<PreviewCacheGeneration>& generation, PreviewCacheKey key,
+    const std::function<bool()>& isCanceled, const std::function<Expected<PipelineFrame, std::string>()>& generate)
+{
     if ((isCanceled && isCanceled()) || !generation->valid.load())
         return unexpected("Preview generation cancelled");
     if (auto cached = previewFrameCache.Find(generation, key))
         return cached->CloneImage();
-    auto result = GeneratePreviewFrame(forNextElement, fullSize, isCanceled);
+    auto result = generate();
     if (!result) return unexpected(result.error());
     if ((isCanceled && isCanceled()) || !generation->valid.load())
         return unexpected("Preview generation cancelled");
@@ -76,25 +97,36 @@ PipelineFrame PipelineElementWindow::ProcessFrameFromPrimaryInput(PipelineFrame 
 
 Expected<PipelineFrame, std::string> PipelineElementWindow::RunFrameAndReportProgress( size_t i )
 {
+    const TaskContext context{true, [] { return MainWindow::GetInstance().IsProcessingCancelled(); }};
+    return context.Evaluate(*this, i);
+}
+
+Expected<PipelineFrame, std::string> PipelineElementWindow::TaskContext::Evaluate(
+    PipelineElementWindow& element, size_t i) const
+{
     Expected<PipelineFrame, std::string> res;
     try
     {
-        res = RunTask( i );
+        if (!reportProgress && isCanceled && isCanceled())
+            return unexpected("Preview generation cancelled");
+        res = element.RunTask(i, *this);
         if (res) res->Validate();
-        if ( MainWindow::GetInstance().IsProcessingCancelled() )
-            throw std::runtime_error( "Processing was interrupted" );
+        if (isCanceled && isCanceled())
+            throw std::runtime_error(reportProgress ? "Processing was interrupted" : "Preview generation cancelled");
     }
     catch ( std::exception& e )
     {
-        ResetProgress( PropagationDir::Both );
+        if (reportProgress)
+            element.ResetProgress(PropagationDir::Both);
         return unexpected( e.what() );
     }
 
-    _completedTaskCount = res.has_value() ? i + 1 : 0;
+    if (reportProgress)
+        element._completedTaskCount = res.has_value() ? i + 1 : 0;
     return res;
 }
 
-Expected<PipelineFrame, std::string> PipelineElementWindow::RunTask( size_t i )
+Expected<PipelineFrame, std::string> PipelineElementWindow::RunTask(size_t i, const TaskContext& context)
 {
     const auto pPrimaryInput = GetInput();
     if ( !pPrimaryInput )
@@ -104,14 +136,14 @@ Expected<PipelineFrame, std::string> PipelineElementWindow::RunTask( size_t i )
     if ( primaryInputTaskCount == 0 )
         return unexpected( "No input frames for the'" + _name + "' element" );
 
-    const auto taskRes = pPrimaryInput->RunFrameAndReportProgress( i );
+    const auto taskRes = context.Evaluate(*pPrimaryInput, i);
     if ( !taskRes.has_value() )
         return unexpected( taskRes.error() );
 
     try
     {
         auto res = ProcessFrameFromPrimaryInput( taskRes.value(), i );
-        if ( !_error.empty() )
+        if (context.reportProgress && !_error.empty())
             return unexpected( _error );
 
         return res;

@@ -16,7 +16,6 @@ class ImageEncoder: public IPipelineElement
 {
 protected:
     std::shared_ptr<std::ostream> _pStream;
-    inline static std::set<std::string> _allExtensions;
 
 public:
     /// attach decoder to a stream
@@ -38,6 +37,9 @@ public:
 
 protected:
     static bool AddCommonExtensions( const std::set<std::string>& extensions );
+
+private:
+    static std::set<std::string>& AllExtensions();
 };
 
 #define ADD_EXTENSIONS inline static bool handle = AddCommonExtensions(GetExtensions());

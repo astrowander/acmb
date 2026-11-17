@@ -71,6 +71,7 @@ Expected<void, std::string> FileListUser::AddFile(const std::string& fileName)
         _pDecoder = std::move(decoder);
         _lastDecodedFileIdx = int(_fileNames.size()) - 1;
         _totalFrameCount += _pDecoder->GetFrameCount();
+        _pStackedFrames.reset();
         CacheDecoderParams(size_t(_lastDecodedFileIdx));
 
         return {};
@@ -177,6 +178,7 @@ void FileListUser::DrawControls()
                 selectedFrame = GetOrderedFileStartFrame(index, reverse) + localFrame;
             }
             _reverseFileOrder = reverse;
+            _pStackedFrames.reset();
         }
         OnFileListChanged(selectedFrame);
     }
@@ -234,6 +236,7 @@ void FileListUser::DrawControls()
             for (size_t i = index; i < _frameIndicesStartsWith.size(); ++i)
                 _frameIndicesStartsWith[i] -= removedFrames;
             _totalFrameCount -= removedFrames;
+            _pStackedFrames.reset();
             _pDecoder.reset();
             _lastDecodedFileIdx = -1;
             _currentFrameIdx = -1;
@@ -286,6 +289,8 @@ void FileListUser::Serialize(std::ostream& out) const
 
 bool FileListUser::Deserialize(std::istream& in, int& remainingBytes)
 {
+    std::lock_guard lock(_mutex);
+    _pStackedFrames.reset();
     _reverseFileOrder = false;
     _frameParams.store(nullptr, std::memory_order_release);
     _pDecoder.reset();
@@ -320,25 +325,26 @@ void FileListUser::DeserializeFileOrder(std::istream& in, int& remainingBytes)
 
 IBitmapPtr FileListUser::GetBitmapOfStackedFrames()
 {
+    std::lock_guard<std::mutex> lock(_mutex);
     if ( _pStackedFrames )
         return _pStackedFrames;
 
     if ( _totalFrameCount == 0 )
         return nullptr;
     
-    std::lock_guard<std::mutex> lock(_mutex);
-
-    // Do not call ReadFrame() here: it also locks _mutex (non-recursive), which
-    // throws "resource deadlock would occur" on MSVC when stacking dark/flat frames
-    // during ExportAllImages / ProcessBitmapFromPrimaryInput.
-
-    IBitmapPtr pFrame = ReadFrameUnlocked(0).value_or(nullptr);
+    auto readFrame = [this](int i) {
+        auto frame = ReadFrameUnlocked(i);
+        if (!frame)
+            throw std::runtime_error(frame.error());
+        return *frame;
+    };
+    auto pFrame = readFrame(0);
 
     Stacker stacker(*pFrame, acmb::StackMode::DarkOrFlat);
     stacker.AddBitmap(pFrame);
 
     for ( int i = 1; i < _totalFrameCount; ++i )
-        stacker.AddBitmap( ReadFrameUnlocked(i).value_or( nullptr ) );
+        stacker.AddBitmap(readFrame(i));
 
     _pStackedFrames = stacker.GetResult();
     return _pStackedFrames;
@@ -346,7 +352,6 @@ IBitmapPtr FileListUser::GetBitmapOfStackedFrames()
 
 void FileListUser::OnFileListChanged(int selectedFrame)
 {
-    _pStackedFrames = nullptr;
     OnSelectedFrameChanged(selectedFrame);
     _currentFrameIdx = selectedFrame;
 }

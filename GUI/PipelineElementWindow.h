@@ -94,11 +94,23 @@ protected:
     virtual IBitmapPtr GetPreviewDisplayBitmap(const PipelineFrame& frame) const { return frame.bitmap; }
     virtual PixelFormat GetOutputPixelFormat(PixelFormat input) const { return input; }
     
-    virtual Expected<PipelineFrame, std::string> RunTask( size_t i );
+    struct TaskContext
+    {
+        bool reportProgress;
+        std::function<bool()> isCanceled;
+        Expected<PipelineFrame, std::string> Evaluate(PipelineElementWindow& element, size_t i) const;
+    };
+
+    virtual Expected<PipelineFrame, std::string> RunTask(size_t i, const TaskContext& context);
     virtual PipelineFrame ProcessFrameFromPrimaryInput(PipelineFrame source, size_t taskNumber);
     virtual IBitmapPtr ProcessBitmapFromPrimaryInput( IBitmapPtr pSource, size_t taskNumber = 0 ) = 0;
     virtual ImGuiWindowFlags flags() const override { return ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoDecoration; }
     virtual bool DrawHeader() override;
+
+private:
+    Expected<PipelineFrame, std::string> GetOrCreatePreviewFrame(
+        const std::shared_ptr<PreviewCacheGeneration>& generation, PreviewCacheKey key,
+        const std::function<bool()>& isCanceled, const std::function<Expected<PipelineFrame, std::string>()>& generate);
 
 public:
 
@@ -110,6 +122,8 @@ public:
     Expected<PipelineFrame, std::string> RunFrameAndReportProgress( size_t i );
     Expected<PipelineFrame, std::string> GetCachedPreviewFrame(bool forNextElement, bool fullSize,
         std::function<bool()> isCanceled);
+    // Runs the processing path for one output frame without updating export progress.
+    Expected<PipelineFrame, std::string> GetNativePreviewFrame(int taskNumber, std::function<bool()> isCanceled);
 
     Expected<PipelineFrame, std::string> GetInputPreviewFrame(bool forNextElement, bool fullSize, std::function<bool()> isCanceled) const;
     std::shared_ptr<PipelineElementWindow> GetInput() const;

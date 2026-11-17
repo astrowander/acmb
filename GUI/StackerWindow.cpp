@@ -214,22 +214,27 @@ bool StackerWindow::DrawPreviewInteraction(ImVec2 topLeft, ImVec2 previewSize)
     return DrawCropBorderHandles(_starProbeArea, _starProbeDragStart, *size, topLeft, previewSize);
 }
 
-Expected<PipelineFrame, std::string> StackerWindow::RunTask( size_t i)
+Expected<PipelineFrame, std::string> StackerWindow::RunTask(size_t i, const TaskContext& context)
 {
     std::lock_guard stackLock(_stackMutex);
-    _completedTaskCount = 0;
+    if (context.reportProgress)
+        _completedTaskCount = 0;
+    const auto reportReadiness = [&](float progress) {
+        if (context.reportProgress)
+            _taskReadiness = progress;
+    };
 
     auto pInput = GetInput();
     if ( !pInput )
         return unexpected( "No primary input for the'" + _name + "' element" );
 
-    const size_t inputTaskCount = pInput->GetTaskCount(i == 0);
+    const size_t inputTaskCount = pInput->GetTaskCount(context.reportProgress && i == 0);
     if ( inputTaskCount == 0 )
         return unexpected( "No input frames for the'" + _name + "' element" );
 
     try
     {
-        auto pBitmap = pInput->RunFrameAndReportProgress( 0 );
+        auto pBitmap = context.Evaluate(*pInput, 0);
         if ( !pBitmap )
             return unexpected( pBitmap.error() );
 
@@ -242,12 +247,11 @@ Expected<PipelineFrame, std::string> StackerWindow::RunTask( size_t i)
         if (pBitmap->skyMask) {
             auto result=StackRegionalFrames(inputTaskCount,[&](size_t frameIndex) {
                 if(!frameIndex) return *pBitmap;
-                auto frame=pInput->RunFrameAndReportProgress(frameIndex);
+                auto frame = context.Evaluate(*pInput, frameIndex);
                 if(!frame) throw std::runtime_error(frame.error());
                 return *frame;
-            },sky,ground,[] { return MainWindow::GetInstance().IsProcessingCancelled(); },
-                [&](float progress){_taskReadiness=progress;});
-            _completedTaskCount=1; _taskReadiness=0;
+            }, sky, ground, context.isCanceled, reportReadiness);
+            reportReadiness(0);
             return result;
         }
         std::shared_ptr<IStacker> pStacker;
@@ -264,11 +268,11 @@ Expected<PipelineFrame, std::string> StackerWindow::RunTask( size_t i)
         pStacker->SetMinStarSize( sky.minStarSize );
         pStacker->SetMaxStarSize( sky.maxStarSize );
         pStacker->AddBitmap(pBitmap->bitmap);
-        _taskReadiness = 1.0f / (inputTaskCount + 1);
+        reportReadiness(1.0f / (inputTaskCount + 1));
 
         for ( size_t i = 1; i < inputTaskCount; ++i )
         {
-            pBitmap = pInput->RunFrameAndReportProgress( i );
+            pBitmap = context.Evaluate(*pInput, i);
             if ( !pBitmap )
                 return unexpected( pBitmap.error() );
 
@@ -276,12 +280,11 @@ Expected<PipelineFrame, std::string> StackerWindow::RunTask( size_t i)
                 return unexpected("Stacking sky/ground masks is not supported yet. Place Select Sky/Ground after Stack.");
             pStacker->AddBitmap(pBitmap->bitmap);
 
-            _taskReadiness = float( i ) / (inputTaskCount + 1);
+            reportReadiness(float(i) / (inputTaskCount + 1));
         }
 
         auto res = pStacker->GetResult();
-        _completedTaskCount = 1;
-        _taskReadiness = 0.0f;
+        reportReadiness(0);
         return PipelineFrame{res, nullptr};
     }
     catch ( std::exception& e )
