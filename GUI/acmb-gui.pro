@@ -31,6 +31,7 @@ INCLUDEPATH += "./imgui/"\
                 "./imgui/backends/"
 SOURCES += \
         ConverterWindow.cpp \
+        ColorTemperatureWindow.cpp \
         CropWindow.cpp \
         DeconvWindow.cpp \
         SelectSkyGroundWindow.cpp \
@@ -65,6 +66,7 @@ SOURCES += \
 
 HEADERS += \
     ConverterWindow.h \
+    ColorTemperatureWindow.h \
     CropWindow.h \
     DeconvWindow.h \
     SelectSkyGroundWindow.h \

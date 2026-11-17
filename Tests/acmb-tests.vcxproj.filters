@@ -130,6 +130,9 @@
     <ClCompile Include="TestSaturationTransform.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="TestColorTemperatureTransform.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="TestSerDecoder.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

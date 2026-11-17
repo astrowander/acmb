@@ -85,6 +85,12 @@ protected:
         _mSettings[index] = settings;
     }
 
+    void ReplaceKeyframes(std::map<int, Settings> settings)
+    {
+        std::lock_guard lock(_trackMutex);
+        _mSettings = std::move(settings);
+    }
+
     static Settings InterpolateSettings(const std::map<int, Settings>& track, int frameIndex)
     {
         if (track.empty()) return Settings{};
@@ -146,6 +152,7 @@ protected:
                 UI::Button("Delete", { buttonWidth, 0 }, [&]
                 {
                     ActiveSettings().erase(it);
+                    _pHostWindow->OnPreviewedFrameNumberChanged(currentFrame);
                 }, "Delete this keyframe", nullptr);
             }
         }

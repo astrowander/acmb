@@ -62,6 +62,7 @@ SOURCES += \
     TestRgbToHsl.cpp \
     TestRunner.cpp \
     TestSaturationTransform.cpp \
+    TestColorTemperatureTransform.cpp \
     TestSerDecoder.cpp \
     TestSerEncoder.cpp \
     TestStacker.cpp \

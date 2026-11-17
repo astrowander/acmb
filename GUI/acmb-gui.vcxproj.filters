@@ -52,6 +52,9 @@
     <ClCompile Include="FileDialog.cpp">
       <Filter>FileDialog</Filter>
     </ClCompile>
+    <ClCompile Include="ColorTemperatureWindow.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="ConverterWindow.cpp">
       <Filter>Resource Files\ToolWindows</Filter>
     </ClCompile>
@@ -164,6 +167,9 @@
     </ClInclude>
     <ClInclude Include="FileDialog.h">
       <Filter>FileDialog</Filter>
+    </ClInclude>
+    <ClInclude Include="ColorTemperatureWindow.h">
+      <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ConverterWindow.h">
       <Filter>Resource Files\ToolWindows</Filter>

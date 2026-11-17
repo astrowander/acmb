@@ -142,6 +142,7 @@
     <ClCompile Include="BitmapHealerWindow.cpp" />
     <ClCompile Include="CenterObjectWindow.cpp" />
     <ClCompile Include="ConverterWindow.cpp" />
+    <ClCompile Include="ColorTemperatureWindow.cpp" />
     <ClCompile Include="RegionalProcessing.cpp" />
     <ClCompile Include="RegionalStacker.cpp" />
     <ClCompile Include="SelectSkyGroundWindow.cpp" />
@@ -183,6 +184,7 @@
     <ClInclude Include="BitmapHealerWindow.h" />
     <ClInclude Include="CenterObjectWindow.h" />
     <ClInclude Include="ConverterWindow.h" />
+    <ClInclude Include="ColorTemperatureWindow.h" />
     <ClInclude Include="SelectSkyGroundWindow.h" />
     <ClInclude Include="SkyGroundSelection.h" />
     <ClInclude Include="SkyGroundMask.h" />

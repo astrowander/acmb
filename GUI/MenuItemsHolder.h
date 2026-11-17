@@ -45,8 +45,9 @@ public:
         case 11: return {ToolGroup::Geometry, 2};
         case 14: return {ToolGroup::Geometry, 3};
         case 9: return {ToolGroup::Adjustments, 0};
-        case 17: return {ToolGroup::Adjustments, 2};
         case 10: return {ToolGroup::Adjustments, 1};
+        case 17: return {ToolGroup::Adjustments, 2};
+        case 19: return {ToolGroup::Adjustments, 3};
         case 12: return {ToolGroup::Cleanup, 0};
         case 15: return {ToolGroup::Cleanup, 1};
         case 16: return {ToolGroup::Cleanup, 2};

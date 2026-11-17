@@ -70,6 +70,7 @@ SOURCES += \
     Transforms/binningtransform.cpp \
     Transforms/BitmapSubtractor.cpp \
     Transforms/ChannelEqualizer.cpp \
+    Transforms/ColorTemperatureTransform.cpp \
     Transforms/converter.cpp \
     Transforms/deaberratetransform.cpp \
     Transforms/WarpTransform.cpp \
@@ -133,6 +134,7 @@ HEADERS += \
     Transforms/binningtransform.h \
     Transforms/BitmapSubtractor.h \
     Transforms/ChannelEqualizer.h \
+    Transforms/ColorTemperatureTransform.h \
     Transforms/converter.h \
     Transforms/deaberratetransform.h \
     Transforms/HistogramBuilder.h

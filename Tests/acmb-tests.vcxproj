@@ -132,6 +132,7 @@
     <ClCompile Include="TestBitmapHealer.cpp" />
     <ClCompile Include="TestCenterObjectTransform.cpp" />
     <ClCompile Include="TestColors.cpp" />
+    <ClCompile Include="TestColorTemperatureTransform.cpp" />
     <ClCompile Include="TestCropTransform.cpp" />
     <ClCompile Include="TestCudaStacker.cpp" />
     <ClCompile Include="TestDebayerTransform.cpp" />
