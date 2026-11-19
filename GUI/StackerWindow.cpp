@@ -3,8 +3,6 @@
 #include "MainWindow.h"
 #include "Serializer.h"
 #include "RegionalSettingsUi.h"
-#include "PipelineFrameGeometry.h"
-#include "../Transforms/ResizeTransform.h"
 #include "ImGuiHelpers.h"
 #include "./../Registrator/basestacker.h"
 #include "./../Registrator/stacker.h"
@@ -65,8 +63,7 @@ void StackerWindow::DrawSettingsControls(RegionalStackSettings& settings, bool g
     ImGui::Separator();    
     if (AlignsByStars(mode))
     {
-        ImGui::Text( "Star Detection Threshold" );
-        UI::DragFloat( "##StarDetectionThreshold", &settings.threshold, 0.1f, 0.0f, 100.0f,
+        UI::DragFloat( "Star Detection Threshold", &settings.threshold, 0.1f, 0.0f, 100.0f,
                        "A group of pixels will be recognized as a star only if their luminosity is greater than this threshold (in percents) above the median value" );
         UI::DragInt("Min Star Size", &settings.minStarSize, 1, 1, settings.maxStarSize,
                     "Minimum width and height of a detected star in pixels");
@@ -363,36 +360,7 @@ size_t StackerWindow::GetTaskCount(bool update)
 Expected<PipelineFrame, std::string> StackerWindow::GeneratePreviewFrame(bool forNextElement, bool fullSize,
     std::function<bool()> isCanceled)
 {
-    bool showInput;
-    {
-        std::lock_guard lock(_settingsMutex);
-        showInput = !forNextElement && (_useStarProbeArea || _highlightFoundStars) && HasStarAlignment();
-    }
-    if(showInput || !HasInputSkyGroundMask()) return GetInputPreviewFrame(true,fullSize,isCanceled);
-    std::lock_guard stackLock(_stackMutex);
-    auto input=GetInput();
-    if(!input) return unexpected("No input connected");
-    RegionalStackSettings sky,ground;
-    { std::lock_guard lock(_settingsMutex);
-        sky=_skySettings;
-        ground=GetGroundSettings();
-    }
-    try {
-        auto result=StackRegionalFrames(input->GetTaskCount(),[&](size_t index) {
-            if(isCanceled && isCanceled()) throw std::runtime_error("Preview canceled");
-            auto frame=input->RunFrameAndReportProgress(index);
-            if(!frame) throw std::runtime_error(frame.error());
-            return *frame;
-        },sky,ground,isCanceled);
-        if(!fullSize) {
-            const auto region=MainWindow::GetInstance().GetImageRegionAvail();
-            const Size target=ResizeTransform::GetSizeWithPreservedRatio(
-                {int(result.bitmap->GetWidth()),int(result.bitmap->GetHeight())},
-                {std::max(1,int(region.width)),std::max(1,int(region.height))});
-            result=TransformFrameGeometry(result,[&](IBitmapPtr bitmap){return ResizeTransform::Resize(bitmap,target);});
-        }
-        return result;
-    } catch(const std::exception& e) { return unexpected(e.what()); }
+    return GetInputPreviewFrame(true, fullSize, isCanceled);
 }
 
 REGISTER_TOOLS_ITEM( StackerWindow )

@@ -14,8 +14,7 @@ DeflickerWindow::DeflickerWindow(  )
 
 void DeflickerWindow::DrawPipelineElementControls()
 {
-    ImGui::Text( "Frames per Chunk:" );
-    UI::DragInt( "##Frames per Chunk", &_framesPerChunk, 1.0f, 1, 100, "Number of frames per chunk", this );
+    UI::DragInt( "Frames per Chunk", &_framesPerChunk, 1.0f, 1, 100, "Number of frames per chunk", this );
 }
 
 Expected<PipelineFrame, std::string> DeflickerWindow::RunTask(size_t i, const TaskContext& context)

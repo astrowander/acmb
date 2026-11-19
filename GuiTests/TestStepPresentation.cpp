@@ -17,6 +17,13 @@ struct InspectorFixture
     float available = 0;
     float fieldWidth = 0;
     float explicitWidth = 0;
+    float settingsLeft = 0;
+    float settingsRight = 0;
+    float shortLabelLeft = 0;
+    float longLabelLeft = 0;
+    float shortFieldRight = 0;
+    float longFieldRight = 0;
+    float radioRight = 0;
     float maxScroll = 0;
     int reveal = -1;
     int applied = -1;
@@ -42,23 +49,41 @@ struct InspectorFixture
             ImGuiWindowFlags_NoScrollbar);
         acmb::gui::RenderStepSettings(&values[selected], "Stacker##same", locked, [&](float width) {
             available = width;
-            ids[selected] = ImGui::GetID("Simple");
             const auto center = [] {
                 const auto min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
                 return ImVec2{(min.x + max.x) / 2, (min.y + max.y) / 2};
             };
-            if (acmb::gui::RadioSetting("Light", values[selected], 0, false)) ++changes;
-            lightCenter = center();
-            if (acmb::gui::RadioSetting("Simple", values[selected], 1, false)) ++changes;
-            simpleCenter = center();
+            settingsLeft = ImGui::GetCursorScreenPos().x;
+            settingsRight = settingsLeft + ImGui::GetContentRegionAvail().x;
+            if (acmb::gui::DrawLabeledToggle("Light", [&](const char* id, bool labelClicked) {
+                lightCenter = center();
+                return acmb::gui::RadioSetting(id, values[selected], 0, locked, labelClicked);
+            })) ++changes;
+            if (acmb::gui::DrawLabeledToggle("Simple", [&](const char* id, bool labelClicked) {
+                ids[selected] = ImGui::GetID(id);
+                const bool changed = acmb::gui::RadioSetting(id, values[selected], 1, locked, labelClicked);
+                simpleCenter = center();
+                radioRight = ImGui::GetItemRectMax().x;
+                return changed;
+            })) ++changes;
             float number = 1;
-            acmb::gui::FitSettingWidth("Width");
-            ImGui::DragFloat("Width", &number);
-            // ImGui's item rectangle includes its visible label.
-            fieldWidth = ImGui::GetItemRectSize().x;
+            acmb::gui::DrawLabeledSetting("Width", [&](const char* id) {
+                shortLabelLeft = ImGui::GetItemRectMin().x;
+                const bool changed = ImGui::DragFloat(id, &number);
+                fieldWidth = ImGui::GetItemRectSize().x;
+                shortFieldRight = ImGui::GetItemRectMax().x;
+                return changed;
+            });
+            acmb::gui::DrawLabeledSetting("Destination Height", [&](const char* id) {
+                longLabelLeft = ImGui::GetItemRectMin().x;
+                const bool changed = ImGui::DragFloat(id, &number);
+                longFieldRight = ImGui::GetItemRectMax().x;
+                return changed;
+            });
             ImGui::SetNextItemWidth(35);
-            acmb::gui::FitSettingWidth("##column");
-            ImGui::DragFloat("##column", &number);
+            acmb::gui::DrawLabeledSetting("##column", [&](const char* id) {
+                return ImGui::DragFloat(id, &number);
+            });
             explicitWidth = ImGui::GetItemRectSize().x;
             if (longForm)
             {
@@ -118,23 +143,34 @@ BEGIN_TEST(InspectorIdsAreDistinctAndStableAcrossSelection)
     EXPECT_EQ(firstId, fixture.ids[0]);
 END_TEST
 
-BEGIN_TEST(ControlWidthsFollowInspectorInsteadOfCards)
+BEGIN_TEST(ControlWidthsUseStandardSizeAndFitNarrowInspectors)
     TestAppHost host;
     InspectorFixture fixture;
     const auto draw = [&] { fixture.Draw(); };
     host.RenderFrame(draw);
     host.RenderFrame(draw);
     const auto original = fixture.available;
-    EXPECT_TRUE(fixture.fieldWidth <= original + 1);
+    EXPECT_EQ(150.0f, fixture.fieldWidth);
     EXPECT_EQ(35.0f, fixture.explicitWidth);
     fixture.cardWidth = 280;
     host.RenderFrame(draw);
     EXPECT_EQ(original, fixture.available);
+    EXPECT_EQ(150.0f, fixture.fieldWidth);
     fixture.inspectorWidth = 400;
     host.RenderFrame(draw);
     host.RenderFrame(draw);
     EXPECT_TRUE(fixture.available > original);
-    EXPECT_TRUE(fixture.fieldWidth <= fixture.available + 1);
+    EXPECT_EQ(150.0f, fixture.fieldWidth);
+    fixture.inspectorWidth = 170;
+    host.RenderFrame(draw);
+    host.RenderFrame(draw);
+    EXPECT_TRUE(fixture.fieldWidth > 0 && fixture.fieldWidth < 150);
+    EXPECT_EQ(35.0f, fixture.explicitWidth);
+    EXPECT_EQ(fixture.settingsLeft, fixture.shortLabelLeft);
+    EXPECT_EQ(fixture.settingsLeft, fixture.longLabelLeft);
+    EXPECT_EQ(fixture.settingsRight, fixture.shortFieldRight);
+    EXPECT_EQ(fixture.settingsRight, fixture.longFieldRight);
+    EXPECT_EQ(fixture.settingsRight, fixture.radioRight);
 END_TEST
 
 BEGIN_TEST(InspectorDisablesExistingControlsDuringProcessing)

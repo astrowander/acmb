@@ -3,6 +3,7 @@
 #include "FileDialog.h"
 #include "Serializer.h"
 #include "ImGuiHelpers.h"
+#include "StepPresentation.h"
 
 #include "./../Core/bitmap.h"
 #include "./../Codecs/imageencoder.h"
@@ -73,9 +74,9 @@ void ImageWriterWindow::DrawPipelineElementControls()
 
     if ( _keepOriginalFileName )
     {
-        ImGui::Text( "Directory Path" );
-        ImGui::SetNextItemWidth( itemWidth );
-        ImGui::InputText( "##Directory", ( char* ) _workingDirectory.c_str(), 1024, ImGuiInputTextFlags_ReadOnly );
+        DrawLabeledSetting("Directory Path", [&](const char* id) {
+            return ImGui::InputText(id, _workingDirectory.data(), _workingDirectory.size() + 1, ImGuiInputTextFlags_ReadOnly);
+        });
         UI::Button( "Select Directory", { itemWidth, 0 }, [&]
         {
             fileDialog.OpenDialog( dialogKey, "Select Directory", nullptr, _workingDirectory.c_str(), 0 );
@@ -106,10 +107,11 @@ void ImageWriterWindow::DrawPipelineElementControls()
     }
     else
     {
-        ImGui::Text( "File Name" );
-        ImGui::SetNextItemWidth( itemWidth );
         const size_t lastSlash = _fileName.find_last_of( "\\/" );
-        ImGui::InputText( "##File Name", ( char* ) _fileName.substr( lastSlash + 1 ).c_str(), 1024, ImGuiInputTextFlags_ReadOnly );
+        auto fileName = _fileName.substr(lastSlash + 1);
+        DrawLabeledSetting("File Name", [&](const char* id) {
+            return ImGui::InputText(id, fileName.data(), fileName.size() + 1, ImGuiInputTextFlags_ReadOnly);
+        });
 
         UI::Button( "Select File", { itemWidth, 0 }, [&]
         {

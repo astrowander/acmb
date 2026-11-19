@@ -2,8 +2,11 @@
 #include "ScrollablePanels.h"
 #include <cmath>
 #include <array>
+#include <string_view>
 
 ACMB_GUI_NAMESPACE_BEGIN
+
+inline constexpr float cStandardInputWidth = 150.0f;
 
 // RGB display values use 256 bins; alpha is intentionally excluded.
 template<class GetScanline>
@@ -60,7 +63,7 @@ void RenderStepSettings(const void* element, const char* name, bool locked, Draw
         ImGui::Separator();
         const float available = std::max(1.0f, ImGui::GetContentRegionAvail().x);
         ImGui::BeginDisabled(locked);
-        ImGui::PushItemWidth(available);
+        ImGui::PushItemWidth(std::min(cStandardInputWidth, available));
         drawControls(available);
         ImGui::PopItemWidth();
         ImGui::EndDisabled();
@@ -69,12 +72,51 @@ void RenderStepSettings(const void* element, const char* name, bool locked, Draw
     ImGui::PopID();
 }
 
-inline void FitSettingWidth(const char* label)
+template<class DrawInput>
+bool DrawLabeledSetting(const char* label, DrawInput drawInput, bool* labelClicked = nullptr)
 {
-    const float labelWidth = ImGui::CalcTextSize(label, nullptr, true).x;
-    const float reserved = labelWidth > 0 ? labelWidth + ImGui::GetStyle().ItemInnerSpacing.x : 0;
-    ImGui::SetNextItemWidth(std::min(ImGui::CalcItemWidth(),
-        std::max(1.0f, ImGui::GetContentRegionAvail().x - reserved)));
+    auto text = std::string_view(label);
+    text = text.substr(0, text.find("##"));
+    const float available = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+    const float inputWidth = ImGui::CalcItemWidth();
+    if (text.empty())
+    {
+        ImGui::SetNextItemWidth(std::min(inputWidth, available));
+        return drawInput(label);
+    }
+
+    const auto* textEnd = text.data() + text.size();
+    const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
+    const float textWidth = ImGui::CalcTextSize(text.data(), textEnd).x;
+    const float minInputWidth = std::min(3 * ImGui::GetFrameHeight(), available * 0.5f);
+    const float fieldWidth = std::floor(std::min(inputWidth, std::max(minInputWidth, available - gap - textWidth)));
+    const float wrapWidth = std::max(1.0f, available - gap - fieldWidth);
+    const float fieldX = ImGui::GetCursorPosX() + available - fieldWidth;
+    ImGui::BeginGroup();
+    ImGui::AlignTextToFramePadding();
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapWidth);
+    ImGui::TextUnformatted(text.data(), textEnd);
+    ImGui::PopTextWrapPos();
+    if (labelClicked)
+        *labelClicked = ImGui::IsItemClicked();
+    ImGui::SameLine(0, gap);
+    ImGui::SetCursorPosX(fieldX);
+    ImGui::PushID(label);
+    ImGui::SetNextItemWidth(fieldWidth);
+    const bool changed = drawInput("##value");
+    ImGui::PopID();
+    ImGui::EndGroup();
+    return changed;
+}
+
+template<class DrawToggle>
+bool DrawLabeledToggle(const char* label, DrawToggle drawToggle)
+{
+    bool labelClicked = false;
+    ImGui::SetNextItemWidth(ImGui::GetFrameHeight());
+    return DrawLabeledSetting(label, [&](const char* id) {
+        return drawToggle(id, labelClicked);
+    }, &labelClicked);
 }
 
 ACMB_GUI_NAMESPACE_END

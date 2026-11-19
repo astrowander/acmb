@@ -21,9 +21,9 @@ bool CommandButton(const char* label, ImVec2 size, bool locked, Action action)
     return false;
 }
 
-inline bool RadioSetting(const char* label, int& value, int option, bool locked)
+inline bool RadioSetting(const char* label, int& value, int option, bool locked, bool labelClicked = false)
 {
-    if (ImGui::RadioButton(label, value == option) && !locked)
+    if ((ImGui::RadioButton(label, value == option) || labelClicked) && !locked)
     {
         value = option;
         return true;

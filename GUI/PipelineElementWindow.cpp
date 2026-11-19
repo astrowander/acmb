@@ -54,6 +54,8 @@ Expected<PipelineFrame, std::string> PipelineElementWindow::GetOrCreatePreviewFr
     const std::function<bool()>& isCanceled, const std::function<Expected<PipelineFrame, std::string>()>& generate)
 {
     if ((isCanceled && isCanceled()) || !generation->valid.load())
+
+
         return unexpected("Preview generation cancelled");
     if (auto cached = previewFrameCache.Find(generation, key))
         return cached->CloneImage();

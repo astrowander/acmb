@@ -15,9 +15,7 @@ void SelectSkyGroundWindow::DrawPipelineElementControls()
     UI::SetTooltipIfHovered("Position of the drawn horizon within the feathered transition.", MainWindow::cMenuScaling);
     int featherFrom = int(_selection.featherFrom);
     UI::RadioButton("Top", &featherFrom, int(FeatherFrom::Top), "The horizon is the top of the transition", this);
-    ImGui::SameLine();
     UI::RadioButton("Center", &featherFrom, int(FeatherFrom::Center), "The horizon is the center of the transition", this);
-    ImGui::SameLine();
     UI::RadioButton("Bottom", &featherFrom, int(FeatherFrom::Bottom), "The horizon is the bottom of the transition", this);
     _selection.featherFrom = FeatherFrom(featherFrom);
     UI::Checkbox("Mask only", &_maskOnly, "White: sky. Black: ground.", this);

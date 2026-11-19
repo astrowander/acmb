@@ -34,8 +34,9 @@ void LevelsWindow::DrawSettingsControls(LevelsTransform::Settings& settings)
 
     ImGui::BeginTable( "##LevelsSettings", 4, ImGuiTableFlags_SizingFixedFit );
     
-    const float colWidth = std::max(35.0f,
-        (ImGui::GetContentRegionAvail().x - 10 - 8 * ImGui::GetStyle().CellPadding.x) / 3);
+    const float availableColumnWidth =
+        (ImGui::GetContentRegionAvail().x - 10 - 8 * ImGui::GetStyle().CellPadding.x) / 3;
+    const float colWidth = std::clamp(availableColumnWidth, 1.0f, ImGui::CalcItemWidth());
     ImGui::TableSetupColumn( "##Channel", ImGuiTableColumnFlags_WidthFixed, 10 );
     ImGui::TableSetupColumn( "Min", ImGuiTableColumnFlags_WidthFixed, colWidth );
     ImGui::TableSetupColumn( "Gamma", ImGuiTableColumnFlags_WidthFixed, colWidth );
